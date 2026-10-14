@@ -674,6 +674,63 @@ export default function NGODashboard() {
             )}
           </div>
 
+          {/* Live Surplus Food Radar Preview Box on Homepage */}
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.5rem", border: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
+                  📡 Live Surplus Food Radar Map
+                </h4>
+                <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "#64748b" }}>
+                  Real-time GPS map detecting available surplus food batches around your community.
+                </p>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span style={{
+                  fontSize: "0.78rem",
+                  background: "#e0f2fe",
+                  color: "#0284c7",
+                  padding: "4px 10px",
+                  borderRadius: "12px",
+                  fontWeight: 700,
+                }}>
+                  {donations.length} Available Nearby
+                </span>
+                <button
+                  onClick={() => setActiveTab("radar")}
+                  style={{
+                    background: "#0284c7",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "8px",
+                    padding: "6px 14px",
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Full Radar View →
+                </button>
+              </div>
+            </div>
+
+            <DonationMap
+              center={{ lat: radarLat, lng: radarLng }}
+              donations={donations}
+              onDonationClick={(d) => {
+                setSelectedDonation(d as Donation);
+                setActiveTab("radar");
+              }}
+              onCenterChange={(newLat, newLng) => {
+                setRadarLat(newLat);
+                setRadarLng(newLng);
+                loadNearby(newLat, newLng);
+              }}
+              onDetectLocation={handleAutoDetectLocation}
+              detecting={detectingLocation}
+            />
+          </div>
+
           {/* Shelter Operations & Food Safety Guidelines */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
             <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>

@@ -13,17 +13,66 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
+// Custom DivIcons for visual distinction
+const foodMarkerIcon = L.divIcon({
+  className: "custom-map-marker",
+  html: `<div style="
+    background: #059669;
+    color: white;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.45);
+    border: 2.5px solid #ffffff;
+    cursor: pointer;
+  ">🍲</div>`,
+  iconSize: [36, 36],
+  iconAnchor: [18, 18],
+  popupAnchor: [0, -20],
+});
+
+const radarCenterIcon = L.divIcon({
+  className: "custom-map-marker",
+  html: `<div style="
+    background: #0284c7;
+    color: white;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.45);
+    border: 2.5px solid #ffffff;
+  ">🏢</div>`,
+  iconSize: [36, 36],
+  iconAnchor: [18, 18],
+  popupAnchor: [0, -20],
+});
+
 function RecenterMap({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
   useEffect(() => {
     // Fix leaflet grey tiles on hidden or resized containers
-    const timer = setTimeout(() => {
+    const timer1 = setTimeout(() => {
       map.invalidateSize();
-    }, 200);
+    }, 150);
+    const timer2 = setTimeout(() => {
+      map.invalidateSize();
+    }, 500);
+
     if (lat && lng && !isNaN(lat) && !isNaN(lng)) {
       map.setView([lat, lng], map.getZoom());
     }
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
   }, [lat, lng, map]);
   return null;
 }
@@ -219,7 +268,7 @@ export default function DonationMap({
         )}
       </div>
 
-      <div style={{ height: "400px", borderRadius: "8px", overflow: "hidden", position: "relative" }}>
+      <div style={{ height: "420px", borderRadius: "10px", overflow: "hidden", position: "relative", border: "1px solid #cbd5e1" }}>
         <MapContainer
           center={mapCenter}
           zoom={13}
@@ -230,37 +279,33 @@ export default function DonationMap({
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <RecenterMap lat={safeLat} lng={safeLng} />
-        {donations.length === 0 && (
-          <div
-            style={{
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              zIndex: 1000,
-              background: "rgba(255,255,255,0.9)",
-              padding: "1rem 2rem",
-              borderRadius: "8px",
-              textAlign: "center",
-              pointerEvents: "none",
-            }}
-          >
-            <p style={{ margin: 0, color: "#666" }}>
-              No donations available in this area
-            </p>
-          </div>
-        )}
-        {donations.map((d) => (
-          <Marker
-            key={d.id}
-            position={[d.pickup_lat, d.pickup_lng]}
-            eventHandlers={{
-              click: () => onDonationClick?.(d),
-            }}
-          >
+
+          {/* Current Center Radar Marker (Shelter/NGO) */}
+          <Marker position={[safeLat, safeLng]} icon={radarCenterIcon}>
             <Popup>
-              <div style={{ fontSize: "0.85rem", lineHeight: 1.5 }}>
-                <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>{d.food_type}</strong>
+              <div style={{ fontSize: "0.85rem", lineHeight: 1.4 }}>
+                <strong style={{ color: "#0284c7" }}>🏢 Radar Center Point</strong>
+                <br />
+                <span>Your Shelter / Search Focus Area</span>
+                <br />
+                <small style={{ color: "#64748b" }}>{safeLat.toFixed(4)}, {safeLng.toFixed(4)}</small>
+              </div>
+            </Popup>
+          </Marker>
+
+          {/* Available Food Surplus Markers */}
+          {donations.map((d) => (
+            <Marker
+              key={d.id}
+              position={[d.pickup_lat, d.pickup_lng]}
+              icon={foodMarkerIcon}
+              eventHandlers={{
+                click: () => onDonationClick?.(d),
+              }}
+            >
+              <Popup>
+                <div style={{ fontSize: "0.85rem", lineHeight: 1.5 }}>
+                  <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>🍲 {d.food_type}</strong>
                 {d.image_url && (
                   <div style={{ margin: "6px 0" }}>
                     <img
@@ -300,7 +345,34 @@ export default function DonationMap({
           </Marker>
         ))}
       </MapContainer>
+
+        {donations.length === 0 && (
+          <div
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              zIndex: 1000,
+              background: "rgba(255,255,255,0.92)",
+              backdropFilter: "blur(4px)",
+              padding: "1rem 2rem",
+              borderRadius: "12px",
+              textAlign: "center",
+              boxShadow: "0 4px 14px rgba(0,0,0,0.1)",
+              border: "1px solid #e2e8f0",
+              pointerEvents: "none",
+            }}
+          >
+            <p style={{ margin: 0, color: "#0f172a", fontWeight: 700, fontSize: "0.95rem" }}>
+              📡 No available donations found in this radius
+            </p>
+            <small style={{ color: "#64748b" }}>
+              Try switching radius to "All Regional Surplus" or recenter to a different area
+            </small>
+          </div>
+        )}
+      </div>
     </div>
-  </div>
   );
 }

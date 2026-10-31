@@ -1,3 +1,5 @@
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=20232A) ![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
+
 # NourishNet
 
 NourishNet is an AI-powered, real-time surplus food redistribution platform. It helps donors list available food, enables NGOs and volunteers to coordinate claims, and provides location-aware visibility into active donations.

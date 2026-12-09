@@ -6,7 +6,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { auth } from "../config/firebase";
+import { auth, firebaseConfigError } from "../config/firebase";
 import { onAuthStateChanged, signOut, type User as FirebaseUser } from "firebase/auth";
 import { apiFetch } from "../config/api";
 
@@ -107,6 +107,8 @@ interface AuthState {
 }
 
 interface AuthContextType extends AuthState {
+  authAvailable: boolean;
+  authUnavailableMessage: string | null;
   login: (email: string, password: string, role?: UserRole) => Promise<void>;
   register: (payload: RegisterPayload, autoLogin?: boolean) => Promise<TokenResponse>;
   verifyAndLogin: (
@@ -124,6 +126,9 @@ interface AuthContextType extends AuthState {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+const authAvailable = auth !== null;
+const authUnavailableMessage =
+  firebaseConfigError ?? "Authentication is unavailable because Firebase is not configured.";
 
 interface TokenResponse {
   access_token: string;
@@ -153,8 +158,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return {
       firebaseUser: null,
-      appUser: savedUser,
-      token: savedToken,
+      appUser: authAvailable ? savedUser : null,
+      token: authAvailable ? savedToken : null,
       isLoading: false,
       isInitialLoading: false,
       isNewUser: false,
@@ -174,9 +179,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Listen for Firebase auth state changes and unauthorized API calls
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setState((prev) => ({ ...prev, firebaseUser: user }));
-    });
+    const unsubscribe = auth
+      ? onAuthStateChanged(auth, (user) => {
+          setState((prev) => ({ ...prev, firebaseUser: user }));
+        })
+      : () => {};
 
     const handleUnauthorized = () => {
       localStorage.removeItem("nourishnet_token");
@@ -190,7 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("auth_unauthorized", handleUnauthorized);
 
     // Startup background check to ensure token is still valid on backend
-    const currentToken = localStorage.getItem("nourishnet_token");
+    const currentToken = auth ? localStorage.getItem("nourishnet_token") : null;
     if (currentToken) {
       apiFetch("/auth/me", { token: currentToken }).catch(() => {
         // The 401 will trigger auth_unauthorized automatically
@@ -204,6 +211,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string, role?: UserRole) => {
+    if (!auth) {
+      setState((prev) => ({ ...prev, error: authUnavailableMessage }));
+      throw new Error(authUnavailableMessage);
+    }
+
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
     const cleanEmail = email.trim().toLowerCase();
     try {
@@ -303,6 +315,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload, autoLogin: boolean = false) => {
+    if (!auth) {
+      setState((prev) => ({ ...prev, error: authUnavailableMessage }));
+      throw new Error(authUnavailableMessage);
+    }
+
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
     const cleanEmail = payload.email.trim().toLowerCase();
     try {
@@ -382,6 +399,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       languagePref?: string,
       phone?: string,
     ) => {
+      if (!auth) {
+        setState((prev) => ({ ...prev, error: authUnavailableMessage }));
+        throw new Error(authUnavailableMessage);
+      }
+
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
       try {
@@ -450,10 +472,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    try {
-      await signOut(auth);
-    } catch {
-      // Firebase sign out may fail if not initialized — that's OK
+    if (auth) {
+      try {
+        await signOut(auth);
+      } catch {
+        // Firebase sign out may fail if not initialized — that's OK
+      }
     }
     localStorage.removeItem("nourishnet_token");
     localStorage.removeItem("nourishnet_user");
@@ -478,6 +502,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         ...state,
+        authAvailable,
+        authUnavailableMessage: authAvailable ? null : authUnavailableMessage,
         login,
         register,
         verifyAndLogin,

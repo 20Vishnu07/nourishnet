@@ -1,0 +1,92 @@
+{
+  "defaultSignUpPath": "/login?mode=signup&role=donor",
+  "defaultSignInPath": "/login?mode=signin&role=donor",
+  "heroImage": {
+    "src": "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1200&q=85",
+    "alt": "Children smiling together at a community meal"
+  },
+  "roles": [
+    {
+      "role": "donor",
+      "icon": "🍲",
+      "labelKey": "auth.donorRole",
+      "titleKey": "landing.donorCardTitle",
+      "descriptionKey": "landing.donorCardDesc",
+      "actionKey": "landing.donorCardAction",
+      "signUpPath": "/login?mode=signup&role=donor",
+      "signInPath": "/login?mode=signin&role=donor",
+      "image": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Restaurant dining room ready to serve guests"
+    },
+    {
+      "role": "ngo",
+      "icon": "🏢",
+      "labelKey": "auth.ngoRole",
+      "titleKey": "landing.ngoCardTitle",
+      "descriptionKey": "landing.ngoCardDesc",
+      "actionKey": "landing.ngoCardAction",
+      "signUpPath": "/login?mode=signup&role=ngo",
+      "signInPath": "/login?mode=signin&role=ngo",
+      "image": "https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Community volunteers organizing donated supplies"
+    },
+    {
+      "role": "volunteer",
+      "icon": "🚗",
+      "labelKey": "auth.volunteerRole",
+      "titleKey": "landing.volunteerCardTitle",
+      "descriptionKey": "landing.volunteerCardDesc",
+      "actionKey": "landing.volunteerCardAction",
+      "signUpPath": "/login?mode=signup&role=volunteer",
+      "signInPath": "/login?mode=signin&role=volunteer",
+      "image": "https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Volunteers working together in their community"
+    }
+  ],
+  "steps": [
+    {
+      "number": 1,
+      "icon": "🍲",
+      "titleKey": "landing.step1Title",
+      "descriptionKey": "landing.step1Desc"
+    },
+    {
+      "number": 2,
+      "icon": "⚡",
+      "titleKey": "landing.step2Title",
+      "descriptionKey": "landing.step2Desc"
+    },
+    {
+      "number": 3,
+      "icon": "🚚",
+      "titleKey": "landing.step3Title",
+      "descriptionKey": "landing.step3Desc"
+    }
+  ],
+  "useCases": [
+    {
+      "titleKey": "landing.galleryFeast",
+      "descriptionKey": "landing.galleryFeastDesc",
+      "image": "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Prepared food arranged for a community gathering"
+    },
+    {
+      "titleKey": "landing.galleryProduce",
+      "descriptionKey": "landing.galleryProduceDesc",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Fresh produce displayed at a market"
+    },
+    {
+      "titleKey": "landing.galleryCommunity",
+      "descriptionKey": "landing.galleryCommunityDesc",
+      "image": "https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Community volunteers preparing to share food"
+    },
+    {
+      "titleKey": "landing.galleryAi",
+      "descriptionKey": "landing.galleryAiDesc",
+      "image": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Data visualization representing surplus estimates"
+    }
+  ]
+}

@@ -1,6 +1,13 @@
-﻿import urllib.request, json, datetime
+﻿import datetime
+import json
+import os
+import secrets
+import urllib.request
+import uuid
 
-BASE = "https://nourishnet-yrql.onrender.com"
+BASE = os.environ.get("NOURISHNET_API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+RUN_ID = uuid.uuid4().hex
+TEST_PASSWORD = secrets.token_urlsafe(24)
 
 def post_json(path, data, token=None):
     headers = {"Content-Type": "application/json"}
@@ -26,13 +33,18 @@ def patch_json(path, data, token=None):
     res = urllib.request.urlopen(req)
     return json.loads(res.read().decode())
 
-print("=== NOURISHNET PRODUCTION E2E VERIFICATION ===")
+print("=== NOURISHNET E2E SMOKE CHECK ===")
 
-# 1. Donor Login & Donation
-donor_auth = post_json("/auth/verify", {"id_token": "donor_prod_test", "name": "Sunset Grand Hotel", "role": "donor"})
+# 1. Donor registration & donation
+donor_auth = post_json("/auth/register", {
+    "email": f"donor-{RUN_ID}@example.test",
+    "password": TEST_PASSWORD,
+    "name": "Smoke Test Donor",
+    "role": "donor",
+})
 donor_token = donor_auth["access_token"]
 donor_id = donor_auth["user"]["id"]
-print(f"1. Donor authenticated: ID={donor_id} Name='{donor_auth['user']['name']}'")
+print(f"1. Donor registered: ID={donor_id}")
 
 expiry = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)).isoformat()
 donation = post_json(f"/donations/?donor_id={donor_id}", {
@@ -46,11 +58,16 @@ donation = post_json(f"/donations/?donor_id={donor_id}", {
 don_id = donation["id"]
 print(f"2. Donation created: ID={don_id}, Food='{donation['food_type']}', Qty={donation['quantity']} {donation['unit']}")
 
-# 2. NGO Login & Claim
-ngo_auth = post_json("/auth/verify", {"id_token": "ngo_prod_test", "name": "Annapoorna Food Relief", "role": "ngo"})
+# 2. NGO registration & claim
+ngo_auth = post_json("/auth/register", {
+    "email": f"ngo-{RUN_ID}@example.test",
+    "password": TEST_PASSWORD,
+    "name": "Smoke Test NGO",
+    "role": "ngo",
+})
 ngo_token = ngo_auth["access_token"]
 ngo_id = ngo_auth["user"]["id"]
-print(f"3. NGO authenticated: ID={ngo_id} Name='{ngo_auth['user']['name']}'")
+print(f"3. NGO registered: ID={ngo_id}")
 
 claim = post_json("/claims/", {
     "donation_id": don_id,
@@ -59,11 +76,16 @@ claim = post_json("/claims/", {
 claim_id = claim["id"]
 print(f"4. Claim created: ID={claim_id}, Status='{claim['status']}'")
 
-# 3. Volunteer Login & Delivery Workflow
-vol_auth = post_json("/auth/verify", {"id_token": "vol_prod_test", "name": "Karthik Volunteer", "role": "volunteer"})
+# 3. Volunteer registration & delivery workflow
+vol_auth = post_json("/auth/register", {
+    "email": f"volunteer-{RUN_ID}@example.test",
+    "password": TEST_PASSWORD,
+    "name": "Smoke Test Volunteer",
+    "role": "volunteer",
+})
 vol_token = vol_auth["access_token"]
 vol_id = vol_auth["user"]["id"]
-print(f"5. Volunteer authenticated: ID={vol_id} Name='{vol_auth['user']['name']}'")
+print(f"5. Volunteer registered: ID={vol_id}")
 
 # Assign volunteer
 assigned_claim = patch_json(f"/claims/{claim_id}/status", {"status": "assigned", "volunteer_id": vol_id}, token=ngo_token)
@@ -81,4 +103,4 @@ print(f"8. Volunteer delivered food: Status='{delivered['status']}'")
 pred = get_json(f"/predictions/{donor_id}", token=donor_token)
 print(f"9. ML Prediction for Donor {donor_id}: Expected={pred['predicted_surplus_kg']}kg, Model='{pred['model_status']}', Confidence={pred['confidence']*100:.0f}%")
 
-print("=== ALL 9 PRODUCTION E2E CHECKS PASSED PERFECTLY! ===")
+print("=== ALL 9 NOURISHNET SMOKE CHECKS PASSED ===")

@@ -40,10 +40,13 @@ app.dependency_overrides[get_db] = override_get_db
 
 
 @pytest.fixture(autouse=True)
-def setup_db():
+def setup_db(tmp_path, monkeypatch):
     """Create tables before each test and drop after."""
     import app.models  # noqa: F401
 
+    from app.routers import auth as auth_router
+
+    monkeypatch.setattr(auth_router, "BACKUP_FILE", tmp_path / "users_backup.json")
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
@@ -135,6 +138,40 @@ def test_auth_verify_new_user_requires_name_and_role():
     assert "must provide name and role" in response.json()["detail"]
 
 
+def test_firebase_verification_fails_closed_outside_development(monkeypatch):
+    from app.auth import firebase
+
+    monkeypatch.setattr(firebase, "_init_firebase", lambda: False)
+    monkeypatch.setattr(firebase.settings, "app_env", "production")
+
+    assert firebase.verify_firebase_token("not-a-real-token") is None
+    assert firebase.verify_firebase_token("demo_ngo_test") is None
+
+
+def test_invalid_firebase_token_fails_closed_in_production(monkeypatch):
+    from firebase_admin import auth
+
+    from app.auth import firebase
+
+    def reject_token(_token):
+        raise ValueError("invalid test token")
+
+    monkeypatch.setattr(firebase, "_init_firebase", lambda: True)
+    monkeypatch.setattr(firebase.settings, "app_env", "production")
+    monkeypatch.setattr(auth, "verify_id_token", reject_token)
+
+    assert firebase.verify_firebase_token("eyJ1aWQiOiJmb3JnZWQifQ.invalid") is None
+
+
+def test_production_settings_reject_placeholder_jwt_secret():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(app_env="production")
+
+
 def test_auth_register_and_login():
     # 1. Register new donor
     reg_res = client.post(
@@ -192,6 +229,16 @@ def test_auth_register_and_login():
         },
     )
     assert bad_res.status_code == 401
+
+    wrong_role_res = client.post(
+        "/auth/login",
+        json={
+            "email": "donor1@example.com",
+            "password": "strongpassword123",
+            "role": "ngo",
+        },
+    )
+    assert wrong_role_res.status_code == 403
 
 
 

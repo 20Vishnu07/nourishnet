@@ -2,10 +2,12 @@
 Firebase token verification.
 
 Initializes the Firebase Admin SDK and provides token verification.
-If Firebase credentials are not configured, falls back to a dev mode
-that accepts any token (for local development without Firebase).
+If Firebase credentials are unavailable, the token fallback is limited to
+local development without Firebase.
 """
 
+import base64
+import json
 import logging
 from typing import Any
 
@@ -34,21 +36,20 @@ def _init_firebase() -> bool:
             _firebase_available = True
             logger.info("Firebase Admin SDK initialized successfully")
         else:
-            logger.warning(
-                "Firebase credentials not configured. "
-                "Running in DEV MODE — token verification is disabled. "
-                "Set FIREBASE_CREDENTIALS_PATH in .env for production."
-            )
+            if settings.app_env == "development":
+                logger.warning(
+                    "Firebase credentials not configured. Running with the "
+                    "development-only token fallback."
+                )
+            else:
+                logger.error("Firebase credentials are required outside development mode.")
             _firebase_available = False
-    except Exception as e:
-        logger.warning(f"Failed to initialize Firebase: {e}. Running in DEV MODE.")
+    except Exception:
+        logger.warning("Failed to initialize Firebase Admin SDK.")
         _firebase_available = False
 
     return _firebase_available
 
-
-import json
-import base64
 
 def _decode_unverified_jwt(token: str) -> dict[str, Any]:
     try:
@@ -74,6 +75,13 @@ def verify_firebase_token(id_token: str) -> dict[str, Any] | None:
     In dev mode (no Firebase credentials), extracts claims or returns mock.
     """
     if not _init_firebase():
+        if settings.app_env != "development":
+            logger.error(
+                "Firebase Admin SDK is unavailable; refusing token verification "
+                "outside development mode."
+            )
+            return None
+
         # Dev mode / without service account:
         # Check if it's a real Firebase JWT and extract claims
         unverified = _decode_unverified_jwt(id_token)
@@ -87,15 +95,14 @@ def verify_firebase_token(id_token: str) -> dict[str, Any] | None:
 
         decoded = auth.verify_id_token(id_token)
         return decoded
-    except Exception as e:
-        logger.warning(f"Firebase token verification failed: {e}")
+    except Exception:
+        logger.warning("Firebase token verification failed.")
+        if settings.app_env != "development":
+            return None
+
         unverified = _decode_unverified_jwt(id_token)
         if unverified.get("uid"):
             return unverified
         
-        # Allow demo tokens to bypass verification for ease of evaluation
-        if id_token.startswith("demo_"):
-            return {"uid": id_token, "phone_number": None}
-            
         return None
 

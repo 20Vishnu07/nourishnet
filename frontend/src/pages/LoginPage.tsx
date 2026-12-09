@@ -12,7 +12,17 @@ export default function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { login, register, error, clearError, isLoading, savedAccounts, removeSavedAccount } = useAuth();
+  const {
+    login,
+    register,
+    error,
+    clearError,
+    isLoading,
+    savedAccounts,
+    removeSavedAccount,
+    authAvailable,
+    authUnavailableMessage,
+  } = useAuth();
 
   const initialRole = (searchParams.get("role") as UserRole) || "donor";
   const rawMode = searchParams.get("mode") as AuthMode;
@@ -50,6 +60,11 @@ export default function LoginPage() {
 
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
+    if (!authAvailable) {
+      setLocalError(authUnavailableMessage);
+      return;
+    }
+
     setLocalError(null);
     setLocalSuccess(null);
     clearError();
@@ -86,6 +101,11 @@ export default function LoginPage() {
 
   const handleSignUp = async (e: FormEvent) => {
     e.preventDefault();
+    if (!authAvailable) {
+      setLocalError(authUnavailableMessage);
+      return;
+    }
+
     setLocalError(null);
     clearError();
 
@@ -146,6 +166,11 @@ export default function LoginPage() {
   // Forgot Password Step 1: Request verification code
   const handleRequestResetCode = async (e: FormEvent) => {
     e.preventDefault();
+    if (!authAvailable) {
+      setLocalError(authUnavailableMessage);
+      return;
+    }
+
     setLocalError(null);
     setLocalSuccess(null);
     clearError();
@@ -184,6 +209,11 @@ export default function LoginPage() {
   // Forgot Password Step 2: Confirm new password
   const handleConfirmResetPassword = async (e: FormEvent) => {
     e.preventDefault();
+    if (!authAvailable) {
+      setLocalError(authUnavailableMessage);
+      return;
+    }
+
     setLocalError(null);
     setLocalSuccess(null);
     clearError();
@@ -317,6 +347,21 @@ export default function LoginPage() {
           </button>
         </div>
 
+        {!authAvailable && (
+          <div
+            role="alert"
+            style={{
+              ...styles.error,
+              marginTop: "1rem",
+              color: "#92400e",
+              backgroundColor: "#fffbeb",
+              borderColor: "#fcd34d",
+            }}
+          >
+            <span>{authUnavailableMessage}</span>
+          </div>
+        )}
+
         {displayError && (
           <div style={styles.error}>
             <span>{displayError.startsWith("⚠️") || displayError.startsWith("🚫") ? displayError : `⚠️ ${displayError}`}</span>
@@ -347,6 +392,10 @@ export default function LoginPage() {
           </div>
         )}
 
+        <fieldset
+          disabled={!authAvailable}
+          style={{ border: 0, margin: 0, minWidth: 0, padding: 0, width: "100%" }}
+        >
         {/* SIGN IN FORM */}
         {mode === "signin" && (
           <form onSubmit={handleSignIn} style={styles.form}>
@@ -765,6 +814,7 @@ export default function LoginPage() {
             </button>
           </form>
         )}
+        </fieldset>
 
       </div>
 

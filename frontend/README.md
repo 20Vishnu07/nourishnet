@@ -12,6 +12,8 @@ npm run dev
 
 Set the `VITE_FIREBASE_*` values for the Firebase web app, plus the API and WebSocket base URLs. These browser configuration values are not Firebase Admin credentials; keep Admin service-account keys on the backend only. Do not copy production credentials or real user data into frontend source, examples, screenshots, or tests.
 
+If Firebase configuration is missing or Firebase cannot initialize, public pages still render, while login, registration, and password recovery are disabled with an explicit configuration message. Supply the correct values in the frontend deployment environment to enable authentication; never add them to Git.
+
 ## Checks
 
 ```bash

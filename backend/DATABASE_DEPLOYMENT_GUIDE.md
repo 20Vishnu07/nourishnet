@@ -60,11 +60,11 @@ All models (`User`, `Donation`, `Claim`, `Notification`), indexes, and foreign k
 
 ## Pre-Deployment Verification Checklist
 
-- [x] All 25 backend pytest tests pass (`pytest tests/ -v`)
-- [x] Strict TypeScript validation passes with 0 errors (`npx tsc --noEmit`)
-- [x] Frontend builds cleanly for production (`npm run build`)
-- [x] ML model trained and serialized with matching pinned `scikit-learn==1.6.1` and `joblib==1.4.2`
-- [x] Native WebSockets enabled with handshake token authentication
-- [x] Fallback REST polling active if WebSocket is blocked or disconnected
-- [x] 4 languages (English, Tamil, Hindi, Kannada) verified with 100% dictionary key parity
-- [x] CORS origins set to allow Vercel production domains
+- [ ] Set `APP_ENV=production`, a unique `SECRET_KEY` of at least 32 characters, and valid Firebase Admin credentials.
+- [ ] Choose persistent SQLite storage or PostgreSQL; configure the PostgreSQL driver when using PostgreSQL.
+- [ ] Apply migrations and verify restore procedures against the selected database.
+- [ ] Run `python -m pytest` from `backend/`, then `npm run lint` and `npm run build` from `frontend/`.
+- [ ] Regenerate `app/ml/surplus_model.joblib` with the pinned scikit-learn and joblib versions when training data or model code changes.
+- [ ] Verify CORS origins, frontend Firebase configuration, API and WebSocket URLs, and the production health check.
+- [ ] Account for the in-memory WebSocket manager: live updates are not shared across multiple backend instances.
+- [ ] Do not use real accounts until donation and claim endpoints enforce role/ownership authorization and password resets use a secure delivery flow.

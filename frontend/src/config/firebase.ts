@@ -1,13 +1,20 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from "firebase/auth";
 
+function requiredEnv(value: string | undefined, name: string): string {
+  if (!value) {
+    throw new Error(`Missing required frontend environment variable: ${name}`);
+  }
+  return value;
+}
+
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDWeFqA4ncnwCnjnmT1b92i2Lboolu7o6U",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "nourishnet-c0f5c.firebaseapp.com",
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "nourishnet-c0f5c",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "nourishnet-c0f5c.firebasestorage.app",
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "197488859314",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:197488859314:web:f659aae50adaa251ce51ab",
+  apiKey: requiredEnv(import.meta.env.VITE_FIREBASE_API_KEY, "VITE_FIREBASE_API_KEY"),
+  authDomain: requiredEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN, "VITE_FIREBASE_AUTH_DOMAIN"),
+  projectId: requiredEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID, "VITE_FIREBASE_PROJECT_ID"),
+  storageBucket: requiredEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET, "VITE_FIREBASE_STORAGE_BUCKET"),
+  messagingSenderId: requiredEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID, "VITE_FIREBASE_MESSAGING_SENDER_ID"),
+  appId: requiredEnv(import.meta.env.VITE_FIREBASE_APP_ID, "VITE_FIREBASE_APP_ID"),
 };
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();

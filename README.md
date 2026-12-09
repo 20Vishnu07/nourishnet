@@ -72,8 +72,11 @@ Frontend checks:
 
 ```bash
 cd frontend
+npm test
 npm run lint
 npm run build
 ```
+
+See [`frontend/README.md`](frontend/README.md) for frontend setup, supported API routes, and accessibility details.
 
 `test_production_e2e.py` is a data-writing smoke test. It targets `http://127.0.0.1:8000` by default; set `NOURISHNET_API_BASE_URL` only to a disposable environment. It creates test accounts and workflow data and does not clean them up.

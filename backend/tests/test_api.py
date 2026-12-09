@@ -145,6 +145,7 @@ def test_firebase_verification_fails_closed_outside_development(monkeypatch):
     monkeypatch.setattr(firebase.settings, "app_env", "production")
 
     assert firebase.verify_firebase_token("not-a-real-token") is None
+    assert firebase.verify_firebase_token("demo_ngo_test") is None
 
 
 def test_invalid_firebase_token_fails_closed_in_production(monkeypatch):

@@ -12,7 +12,7 @@ export default function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { login, register, verifyAndLogin, error, clearError, isLoading, savedAccounts, removeSavedAccount } = useAuth();
+  const { login, register, error, clearError, isLoading, savedAccounts, removeSavedAccount } = useAuth();
 
   const initialRole = (searchParams.get("role") as UserRole) || "donor";
   const rawMode = searchParams.get("mode") as AuthMode;
@@ -232,23 +232,6 @@ export default function LoginPage() {
       setLocalError(msg);
     } finally {
       setIsResetSubmitting(false);
-    }
-  };
-
-  const handleQuickDemo = async (demoRole: UserRole) => {
-    setLocalError(null);
-    clearError();
-    const demoNames: Record<UserRole, string> = {
-      donor: "Green Leaf Cafe (Demo)",
-      ngo: "Care & Share Shelter (Demo)",
-      volunteer: "Alex Driver (Demo)",
-    };
-    const mockUid = `demo_${demoRole}_${Date.now()}`;
-    try {
-      await verifyAndLogin(mockUid, demoNames[demoRole], demoRole, i18n.language);
-      navigate("/dashboard", { replace: true });
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "Demo login failed");
     }
   };
 
@@ -783,35 +766,6 @@ export default function LoginPage() {
           </form>
         )}
 
-        {/* QUICK DEMO SHORTCUTS */}
-        <div style={{ marginTop: "1.25rem", borderTop: `1px solid ${colors.border}`, paddingTop: "1rem" }}>
-          <p style={{ fontSize: "0.75rem", color: colors.textMuted, textAlign: "center", marginBottom: "0.5rem" }}>
-            Instant Evaluation Shortcuts (1-Click Login):
-          </p>
-          <div style={{ display: "flex", gap: "6px" }}>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("donor")}
-              style={styles.quickTestBtn}
-            >
-              🍲 Donor
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("ngo")}
-              style={styles.quickTestBtn}
-            >
-              🏢 NGO
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("volunteer")}
-              style={styles.quickTestBtn}
-            >
-              🚗 Volunteer
-            </button>
-          </div>
-        </div>
       </div>
 
       {/* CELEBRATION / ACCOUNT CREATED SUCCESS POPUP MODAL */}
@@ -1149,16 +1103,5 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#b91c1c",
     cursor: "pointer",
     fontWeight: 700,
-  },
-  quickTestBtn: {
-    flex: 1,
-    padding: "6px 8px",
-    borderRadius: "6px",
-    border: "1px solid #e2e8f0",
-    background: "#f8fafc",
-    fontSize: "0.75rem",
-    fontWeight: 700,
-    color: "#475569",
-    cursor: "pointer",
   },
 };

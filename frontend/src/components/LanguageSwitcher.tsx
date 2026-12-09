@@ -9,7 +9,7 @@ const LANGUAGES = [
 ];
 
 export default function LanguageSwitcher() {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const { updateLanguagePref } = useAuth();
 
   const handleLanguageChange = (newLang: string) => {
@@ -24,6 +24,7 @@ export default function LanguageSwitcher() {
     <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
       <span style={{ fontSize: "0.85rem" }}>🌐</span>
       <select
+        aria-label={t("common.chooseLanguage")}
         value={i18n.language}
         onChange={(e) => handleLanguageChange(e.target.value)}
         style={{

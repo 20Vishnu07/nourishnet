@@ -15,14 +15,12 @@ const loginPage = readFileSync(
   "utf8",
 );
 
-test("missing Firebase configuration leaves public routes loadable and auth fail-closed", () => {
+test("missing Firebase configuration leaves public routes and email/password auth usable without crashing", () => {
   assert.match(firebaseConfig, /if \(missingConfig\.length > 0\)/);
   assert.match(firebaseConfig, /let auth: Auth \| null = null/);
   assert.doesNotMatch(firebaseConfig, /throw new Error/);
 
-  assert.match(authContext, /appUser: authAvailable \? savedUser : null/);
-  assert.match(authContext, /if \(!auth\)/);
-  assert.match(loginPage, /role="alert"/);
-  assert.match(loginPage, /disabled=\{!authAvailable\}/);
-  assert.match(loginPage, /if \(!authAvailable\)/);
+  // Optional Firebase OTP remains gated on `auth`, while email/password login/register stay available
+  assert.match(authContext, /if \(auth\)/);
+  assert.doesNotMatch(loginPage, /disabled=\{!authAvailable\}/);
 });

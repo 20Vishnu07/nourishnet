@@ -1,18 +1,17 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { useAuth } from "../contexts/AuthContext";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth, type UserRole } from "../contexts/AuthContext";
 import DonorDashboard from "./donor/DonorDashboard";
 import NGODashboard from "./ngo/NGODashboard";
 import VolunteerDashboard from "./volunteer/VolunteerDashboard";
 import LanguageSwitcher from "../components/LanguageSwitcher";
-import { colors, shadows } from "../styles/theme";
-
-import type { UserRole } from "../contexts/AuthContext";
+import { colors, shadows, fonts } from "../styles/theme";
 
 export default function DashboardPage() {
   const { t } = useTranslation();
-  const { appUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const { appUser, isDemoSession, logout } = useAuth();
   const [showWelcomeToast, setShowWelcomeToast] = useState(() => {
     if (typeof window !== "undefined") {
       const flag = sessionStorage.getItem("account_created");
@@ -24,7 +23,6 @@ export default function DashboardPage() {
     return false;
   });
 
-
   useEffect(() => {
     if (showWelcomeToast) {
       const timer = setTimeout(() => setShowWelcomeToast(false), 5000);
@@ -32,7 +30,24 @@ export default function DashboardPage() {
     }
   }, [showWelcomeToast]);
 
-  if (!appUser) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>Loading portal...</div>;
+  if (!appUser) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: colors.surfaceSubtle,
+          color: colors.textDark,
+          fontFamily: fonts.body,
+        }}
+      >
+        Loading portal...
+      </div>
+    );
+  }
+
   const activeRole: UserRole = (appUser.role?.toLowerCase() as UserRole) || "donor";
 
   const roleEmoji: Record<string, string> = {
@@ -49,58 +64,102 @@ export default function DashboardPage() {
 
   const roleTheme = {
     donor: {
-      pageBg: "#f4fbf7",
-      headerBorder: "#059669",
-      bg: "#ecfdf5",
-      color: "#059669",
-      border: "rgba(5, 150, 105, 0.25)",
-      gradient: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+      pageBg: "#f5faf7",
+      headerBorder: colors.donorAccent,
+      bg: colors.donorLight,
+      color: colors.donorAccent,
+      border: "rgba(13, 122, 95, 0.25)",
+      gradient: `linear-gradient(135deg, ${colors.donorAccent} 0%, ${colors.primaryDark} 100%)`,
       portalTitle: "Food Donor Portal",
-      portalDesc: "Publish surplus food, coordinate pickups, and track your environmental & community impact in real-time.",
+      portalDesc:
+        "Publish surplus food, coordinate pickups, and track your environmental & community impact in real-time.",
     },
     ngo: {
-      pageBg: "#f0f7fc",
-      headerBorder: "#0284c7",
-      bg: "#f0f9ff",
-      color: "#0284c7",
-      border: "rgba(2, 132, 199, 0.25)",
-      gradient: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+      pageBg: "#f4f8fd",
+      headerBorder: colors.ngoAccent,
+      bg: colors.ngoLight,
+      color: colors.ngoAccent,
+      border: "rgba(29, 99, 184, 0.25)",
+      gradient: `linear-gradient(135deg, ${colors.ngoAccent} 0%, ${colors.ngoHover} 100%)`,
       portalTitle: "NGO & Shelter Portal",
-      portalDesc: "Scan local surplus food, claim meals for your shelter, and coordinate volunteer couriers.",
+      portalDesc:
+        "Scan local surplus food, claim meals for your shelter, and coordinate volunteer couriers.",
     },
     volunteer: {
-      pageBg: "#fffdf5",
-      headerBorder: "#d97706",
-      bg: "#fffbeb",
-      color: "#d97706",
-      border: "rgba(217, 119, 6, 0.25)",
-      gradient: "linear-gradient(135deg, #d97706 0%, #b45309 100%)",
+      pageBg: "#fdf9f3",
+      headerBorder: colors.volunteerAccent,
+      bg: colors.volunteerLight,
+      color: colors.volunteerAccent,
+      border: "rgba(194, 109, 31, 0.25)",
+      gradient: `linear-gradient(135deg, ${colors.volunteerAccent} 0%, ${colors.accentHover} 100%)`,
       portalTitle: "Volunteer Courier Portal",
-      portalDesc: "Accept rescue missions, navigate pickup-to-shelter routes, and deliver vital food to people in need.",
+      portalDesc:
+        "Accept rescue missions, navigate pickup-to-shelter routes, and deliver vital food to people in need.",
     },
   };
 
   const currentTheme = roleTheme[activeRole] ?? roleTheme.donor;
 
+  const handleLogout = async () => {
+    await logout();
+    navigate("/", { replace: true });
+  };
+
   return (
     <div style={{ ...styles.container, background: currentTheme.pageBg }}>
       <header style={{ ...styles.header, borderBottom: `2.5px solid ${currentTheme.headerBorder}` }}>
         <div style={styles.headerContent}>
-          <Link to="/dashboard" style={{ textDecoration: "none", color: "inherit", display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "1.5rem" }}>🌱</span>
-            <div>
-              <h1 style={styles.title}>{t("common.appName")}</h1>
-              <div style={styles.liveIndicator}>
-                <span className="pulse-dot" />
-                <span style={{ fontSize: "0.7rem", color: colors.textMuted, fontWeight: 600 }}>
-                  Live Redistribution Network
-                </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+            <Link
+              to={`/${activeRole}`}
+              style={{ textDecoration: "none", color: "inherit", display: "flex", alignItems: "center", gap: "10px" }}
+            >
+              <span style={{ fontSize: "1.5rem" }}>🌱</span>
+              <div>
+                <h1 style={styles.title}>{t("common.appName")}</h1>
+                <div style={styles.liveIndicator}>
+                  <span className="pulse-dot" />
+                  <span style={{ fontSize: "0.7rem", color: colors.textMuted, fontWeight: 600 }}>
+                    Live Redistribution Network
+                  </span>
+                </div>
               </div>
-            </div>
-          </Link>
+            </Link>
+
+            <Link
+              to="/"
+              style={{
+                textDecoration: "none",
+                fontSize: "0.8rem",
+                fontWeight: 700,
+                color: colors.textMuted,
+                background: colors.surfaceSubtle,
+                border: `1px solid ${colors.border}`,
+                padding: "5px 11px",
+                borderRadius: "8px",
+              }}
+            >
+              ← Home
+            </Link>
+          </div>
 
           <div style={styles.userInfo}>
             <LanguageSwitcher />
+            {isDemoSession && (
+              <span
+                style={{
+                  fontSize: "0.72rem",
+                  fontWeight: 700,
+                  padding: "4px 10px",
+                  borderRadius: "20px",
+                  background: "#fef3c7",
+                  color: "#92400e",
+                  border: "1px solid #fde68a",
+                }}
+              >
+                ⚡ Demo Preview
+              </span>
+            )}
             <div
               style={{
                 ...styles.roleBadge,
@@ -127,7 +186,7 @@ export default function DashboardPage() {
               <span style={styles.userName}>{appUser?.name || "User"}</span>
             </div>
 
-            <button onClick={logout} style={styles.logoutBtn} title="Sign out">
+            <button onClick={handleLogout} style={styles.logoutBtn} title="Sign out">
               {t("common.logout")}
             </button>
           </div>
@@ -140,25 +199,53 @@ export default function DashboardPage() {
           background: currentTheme.gradient,
           color: "#ffffff",
           padding: "1.1rem clamp(0.75rem, 3vw, 1.75rem)",
-          boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+          boxShadow: "0 2px 10px rgba(20, 34, 27, 0.08)",
         }}
       >
-        <div style={{ maxWidth: "1360px", margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+        <div
+          style={{
+            maxWidth: "1360px",
+            margin: "0 auto",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+          }}
+        >
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <span style={{ fontSize: "1.4rem" }}>{roleEmoji[activeRole]}</span>
-              <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, letterSpacing: "-0.3px" }}>
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: "1.35rem",
+                  fontWeight: 700,
+                  letterSpacing: "-0.02em",
+                  fontFamily: fonts.display,
+                }}
+              >
                 {currentTheme.portalTitle}
               </h2>
             </div>
-            <p style={{ margin: "4px 0 0", fontSize: "0.85rem", opacity: 0.92, maxWidth: "680px" }}>
+            <p style={{ margin: "4px 0 0", fontSize: "0.86rem", opacity: 0.92, maxWidth: "680px" }}>
               {currentTheme.portalDesc}
             </p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "rgba(255,255,255,0.18)", padding: "6px 14px", borderRadius: "20px", backdropFilter: "blur(4px)" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              background: "rgba(255,255,255,0.18)",
+              padding: "6px 14px",
+              borderRadius: "20px",
+              backdropFilter: "blur(4px)",
+            }}
+          >
             <span style={{ fontSize: "0.8rem", fontWeight: 700 }}>
-              👤 Logged in as <strong>{appUser.name}</strong> ({roleLabels[activeRole]})
+              👤 Signed in as <strong>{appUser.name}</strong> ({roleLabels[activeRole]})
             </span>
           </div>
         </div>
@@ -168,7 +255,7 @@ export default function DashboardPage() {
         {showWelcomeToast && (
           <div
             style={{
-              background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+              background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.success} 100%)`,
               color: "#ffffff",
               padding: "0.85rem 1.25rem",
               borderRadius: "10px",
@@ -177,13 +264,13 @@ export default function DashboardPage() {
               justifyContent: "space-between",
               fontWeight: 700,
               fontSize: "0.95rem",
-              boxShadow: "0 4px 12px rgba(16, 185, 129, 0.25)",
+              boxShadow: "0 4px 12px rgba(13, 122, 95, 0.25)",
               marginBottom: "1.25rem",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <span style={{ fontSize: "1.2rem" }}>🎉</span>
-              <span>Account Created Successfully! Welcome to your {currentTheme.portalTitle}.</span>
+              <span>Welcome to your {currentTheme.portalTitle}!</span>
             </div>
             <button
               onClick={() => setShowWelcomeToast(false)}
@@ -214,8 +301,8 @@ export default function DashboardPage() {
 const styles: Record<string, React.CSSProperties> = {
   container: {
     minHeight: "100vh",
-    background: "#f8fafc",
-    fontFamily: "var(--font-main, system-ui, sans-serif)",
+    background: colors.surfaceSubtle,
+    fontFamily: fonts.body,
   },
   header: {
     backgroundColor: "rgba(255, 255, 255, 0.98)",
@@ -236,10 +323,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   title: {
     margin: 0,
-    fontSize: "1.25rem",
+    fontSize: "1.3rem",
     fontWeight: 800,
+    fontFamily: fonts.display,
     color: colors.primary,
-    letterSpacing: "-0.5px",
+    letterSpacing: "-0.02em",
     lineHeight: 1.1,
   },
   liveIndicator: {

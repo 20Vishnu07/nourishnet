@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import type { LatLngExpression, LatLngBoundsExpression } from "leaflet";
 import L from "leaflet";
@@ -19,7 +19,7 @@ L.Icon.Default.mergeOptions({
 const donorIcon = L.divIcon({
   className: "custom-map-marker",
   html: `<div style="
-    background: #10b981;
+    background: #0d7a5f;
     color: white;
     width: 38px;
     height: 38px;
@@ -28,7 +28,7 @@ const donorIcon = L.divIcon({
     align-items: center;
     justify-content: center;
     font-size: 19px;
-    box-shadow: 0 4px 10px rgba(16, 185, 129, 0.4);
+    box-shadow: 0 4px 10px rgba(13, 122, 95, 0.4);
     border: 2.5px solid #ffffff;
   ">🍲</div>`,
   iconSize: [38, 38],
@@ -39,7 +39,7 @@ const donorIcon = L.divIcon({
 const ngoIcon = L.divIcon({
   className: "custom-map-marker",
   html: `<div style="
-    background: #0284c7;
+    background: #1d63b8;
     color: white;
     width: 38px;
     height: 38px;
@@ -48,7 +48,7 @@ const ngoIcon = L.divIcon({
     align-items: center;
     justify-content: center;
     font-size: 19px;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.4);
+    box-shadow: 0 4px 10px rgba(29, 99, 184, 0.4);
     border: 2.5px solid #ffffff;
   ">🏢</div>`,
   iconSize: [38, 38],
@@ -70,12 +70,12 @@ const volunteerIcon = L.divIcon({
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: rgba(245, 158, 11, 0.35);
+      background: rgba(194, 109, 31, 0.35);
       animation: pulseRadar 1.8s infinite ease-out;
     "></div>
     <div style="
       position: relative;
-      background: #d97706;
+      background: #c26d1f;
       color: white;
       width: 44px;
       height: 44px;
@@ -84,7 +84,7 @@ const volunteerIcon = L.divIcon({
       align-items: center;
       justify-content: center;
       font-size: 22px;
-      box-shadow: 0 4px 12px rgba(217, 119, 6, 0.5);
+      box-shadow: 0 4px 12px rgba(194, 109, 31, 0.5);
       border: 3px solid #ffffff;
     ">🚗</div>
   </div>`,
@@ -113,19 +113,26 @@ function BoundsFitter({
   points: { lat: number; lng: number }[];
 }) {
   const map = useMap();
+  const fittedKeyRef = useRef<string>("");
 
   useEffect(() => {
     const timer = setTimeout(() => {
       map.invalidateSize();
     }, 200);
 
-    if (points.length === 0) return () => clearTimeout(timer);
-    if (points.length === 1 && points[0] && !isNaN(points[0].lat) && !isNaN(points[0].lng)) {
-      map.setView([points[0].lat, points[0].lng], 14);
+    const validPoints = points.filter((p) => p && !isNaN(p.lat) && !isNaN(p.lng));
+    const pointsKey = validPoints.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join("|");
+    if (!pointsKey || pointsKey === fittedKeyRef.current) {
       return () => clearTimeout(timer);
     }
-    const validPoints = points.filter((p) => p && !isNaN(p.lat) && !isNaN(p.lng));
-    if (validPoints.length > 0) {
+    fittedKeyRef.current = pointsKey;
+
+    const firstPoint = validPoints[0];
+    if (validPoints.length === 1 && firstPoint) {
+      map.setView([firstPoint.lat, firstPoint.lng], 14);
+      return () => clearTimeout(timer);
+    }
+    if (validPoints.length > 1) {
       const bounds: LatLngBoundsExpression = validPoints.map((p) => [p.lat, p.lng]);
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
     }
@@ -142,17 +149,24 @@ export default function LiveTrackingMap({
   status,
   height = "380px",
 }: LiveTrackingMapProps) {
-  // Collect all points to fit
+  const pickupLat = pickup.lat;
+  const pickupLng = pickup.lng;
+  const destLat = destination?.lat;
+  const destLng = destination?.lng;
+  const volLat = volunteer?.lat;
+  const volLng = volunteer?.lng;
+
+  // Collect all points to fit using primitive coordinates so polling doesn't reset zoom
   const activePoints = useMemo(() => {
-    const pts = [{ lat: pickup.lat, lng: pickup.lng }];
-    if (destination && destination.lat && destination.lng) {
-      pts.push({ lat: destination.lat, lng: destination.lng });
+    const pts = [{ lat: pickupLat, lng: pickupLng }];
+    if (destLat && destLng) {
+      pts.push({ lat: destLat, lng: destLng });
     }
-    if (volunteer && volunteer.lat && volunteer.lng) {
-      pts.push({ lat: volunteer.lat, lng: volunteer.lng });
+    if (volLat && volLng) {
+      pts.push({ lat: volLat, lng: volLng });
     }
     return pts;
-  }, [pickup, destination, volunteer]);
+  }, [pickupLat, pickupLng, destLat, destLng, volLat, volLng]);
 
   const defaultCenter: LatLngExpression = volunteer
     ? [volunteer.lat, volunteer.lng]

@@ -1,13 +1,11 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "../components/LanguageSwitcher";
-import { useAuth } from "../contexts/AuthContext";
 import content from "./landing-content.json";
 import "./LandingPage.css";
 
 export default function LandingPage() {
   const { t } = useTranslation();
-  const { appUser } = useAuth();
 
   return (
     <div className="landing-page" id="top">
@@ -37,15 +35,15 @@ export default function LandingPage() {
             <LanguageSwitcher />
             <Link
               className="landing-button landing-button--quiet"
-              to={appUser ? "/dashboard" : content.defaultSignInPath}
+              to={content.defaultSignInPath}
             >
-              {appUser ? t("landing.dashboard") : t("auth.signIn")}
+              {t("auth.signIn")}
             </Link>
             <Link
               className="landing-button landing-button--primary landing-header__create"
-              to={appUser ? "/dashboard" : content.defaultSignUpPath}
+              to={content.defaultSignUpPath}
             >
-              {appUser ? t("landing.openDashboard") : t("auth.signUp")}
+              {t("auth.signUp")}
             </Link>
           </div>
         </div>
@@ -64,9 +62,9 @@ export default function LandingPage() {
               <div className="landing-hero__actions">
                 <Link
                   className="landing-button landing-button--primary landing-button--large"
-                  to={appUser ? "/dashboard" : content.defaultSignUpPath}
+                  to={content.defaultSignUpPath}
                 >
-                  {appUser ? t("landing.goToDashboard") : t("landing.donateFoodBtn")}
+                  {t("landing.donateFoodBtn")}
                 </Link>
                 <a className="landing-button landing-button--outline landing-button--large" href="#roles">
                   {t("landing.rolesTitle")}
@@ -75,9 +73,9 @@ export default function LandingPage() {
               <ul className="landing-role-links" aria-label={t("landing.signUpByRole")}>
                 {content.roles.map((role) => (
                   <li key={role.role}>
-                    <Link to={appUser ? "/dashboard" : role.signUpPath}>
+                    <Link to={role.signUpPath}>
                       <span aria-hidden="true">{role.icon}</span>
-                      {t(role.labelKey)}
+                      {t(role.labelKey)} · {t("auth.signUp")}
                     </Link>
                   </li>
                 ))}
@@ -130,18 +128,16 @@ export default function LandingPage() {
                   <div className="landing-role-card__actions">
                     <Link
                       className="landing-button landing-button--primary"
-                      to={appUser ? "/dashboard" : role.signUpPath}
+                      to={role.signUpPath}
                     >
                       {t(role.actionKey)}
                     </Link>
-                    {!appUser && (
-                      <Link
-                        className="landing-button landing-button--outline"
-                        to={role.signInPath}
-                      >
-                        {t("auth.signIn")} · {t(role.labelKey)}
-                      </Link>
-                    )}
+                    <Link
+                      className="landing-button landing-button--outline"
+                      to={role.signInPath}
+                    >
+                      {t("auth.signIn")} · {t(role.labelKey)}
+                    </Link>
                   </div>
                 </div>
               </article>
@@ -203,9 +199,9 @@ export default function LandingPage() {
             <p>{t("landing.ctaSubtitle")}</p>
             <Link
               className="landing-button landing-button--light landing-button--large"
-              to={appUser ? "/dashboard" : content.defaultSignUpPath}
+              to={content.defaultSignUpPath}
             >
-              {appUser ? t("landing.goToDashboard") : t("landing.ctaAction")}
+              {t("landing.ctaAction")}
             </Link>
           </div>
         </section>

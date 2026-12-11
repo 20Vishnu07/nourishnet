@@ -51,6 +51,31 @@ export interface SavedAccount {
 
 const SAVED_ACCOUNTS_KEY = "nourishnet_saved_accounts";
 
+export function isTokenValidLocally(token: string | null): boolean {
+  if (!token || typeof token !== "string") return false;
+  try {
+    const parts = token.split(".");
+    const payloadPart = parts[1];
+    if (!payloadPart) return false;
+    const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as { user_id?: number; exp?: number };
+    if (typeof payload.user_id !== "number") return false;
+    if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearAuthStorage() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("nourishnet_token");
+  localStorage.removeItem("nourishnet_user");
+}
+
 export function getLocalSavedAccounts(): SavedAccount[] {
   if (typeof window === "undefined") return [];
   try {
@@ -99,6 +124,7 @@ interface AuthState {
   firebaseUser: FirebaseUser | null;
   appUser: AppUser | null;
   token: string | null;
+  isDemoSession: boolean;
   isLoading: boolean;
   isInitialLoading: boolean;
   isNewUser: boolean;
@@ -107,8 +133,8 @@ interface AuthState {
 }
 
 interface AuthContextType extends AuthState {
-  authAvailable: boolean;
-  authUnavailableMessage: string | null;
+  firebaseAuthAvailable: boolean;
+  firebaseUnavailableMessage: string | null;
   login: (email: string, password: string, role?: UserRole) => Promise<void>;
   register: (payload: RegisterPayload, autoLogin?: boolean) => Promise<TokenResponse>;
   verifyAndLogin: (
@@ -126,9 +152,9 @@ interface AuthContextType extends AuthState {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
-const authAvailable = auth !== null;
-const authUnavailableMessage =
-  firebaseConfigError ?? "Authentication is unavailable because Firebase is not configured.";
+const firebaseAuthAvailable = auth !== null;
+const firebaseUnavailableMessage =
+  firebaseConfigError ?? "Firebase Phone Auth is unavailable because Firebase is not configured.";
 
 interface TokenResponse {
   access_token: string;
@@ -143,23 +169,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let savedUser: AppUser | null = null;
     if (typeof window !== "undefined") {
       try {
-        savedToken = localStorage.getItem("nourishnet_token");
+        const localToken = localStorage.getItem("nourishnet_token");
         const rawUser = localStorage.getItem("nourishnet_user");
-        if (savedToken && rawUser) {
+        if (localToken && rawUser && isTokenValidLocally(localToken)) {
+          savedToken = localToken;
           savedUser = JSON.parse(rawUser) as AppUser;
           if (savedUser?.language_pref) {
             i18n.changeLanguage(savedUser.language_pref);
           }
+        } else {
+          clearAuthStorage();
         }
       } catch {
-        localStorage.removeItem("nourishnet_token");
-        localStorage.removeItem("nourishnet_user");
+        clearAuthStorage();
       }
     }
     return {
       firebaseUser: null,
-      appUser: authAvailable ? savedUser : null,
-      token: authAvailable ? savedToken : null,
+      appUser: savedUser,
+      token: savedToken,
+      isDemoSession: false,
       isLoading: false,
       isInitialLoading: false,
       isNewUser: false,
@@ -186,22 +215,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : () => {};
 
     const handleUnauthorized = () => {
-      localStorage.removeItem("nourishnet_token");
-      localStorage.removeItem("nourishnet_user");
+      clearAuthStorage();
       setState((prev) => ({
         ...prev,
         token: null,
         appUser: null,
+        isDemoSession: false,
       }));
     };
     window.addEventListener("auth_unauthorized", handleUnauthorized);
 
-    // Startup background check to ensure token is still valid on backend
-    const currentToken = auth ? localStorage.getItem("nourishnet_token") : null;
+    // Startup background check to ensure JWT token is still valid on backend
+    const currentToken = localStorage.getItem("nourishnet_token");
     if (currentToken) {
-      apiFetch("/auth/me", { token: currentToken }).catch(() => {
-        // The 401 will trigger auth_unauthorized automatically
-      });
+      apiFetch<AppUser>("/auth/me", { token: currentToken })
+        .then((freshUser) => {
+          localStorage.setItem("nourishnet_user", JSON.stringify(freshUser));
+          setState((prev) => ({ ...prev, appUser: freshUser }));
+        })
+        .catch(() => {
+          // 401 triggers auth_unauthorized automatically
+        });
     }
 
     return () => {
@@ -210,12 +244,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Email/password login uses FastAPI + JWT directly and does NOT depend on Firebase
   const login = useCallback(async (email: string, password: string, role?: UserRole) => {
-    if (!auth) {
-      setState((prev) => ({ ...prev, error: authUnavailableMessage }));
-      throw new Error(authUnavailableMessage);
-    }
-
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
     const cleanEmail = email.trim().toLowerCase();
     try {
@@ -228,10 +258,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       });
 
+      clearAuthStorage();
       localStorage.setItem("nourishnet_token", response.access_token);
       localStorage.setItem("nourishnet_user", JSON.stringify(response.user));
 
-      // Always save or update registered profile locally
       saveLocalAccount({
         email: response.user.email || cleanEmail,
         name: response.user.name,
@@ -250,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...prev,
         token: response.access_token,
         appUser: response.user,
+        isDemoSession: false,
         isNewUser: false,
         isLoading: false,
         error: null,
@@ -259,9 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const message = err instanceof Error ? err.message : "Login failed";
       const lower = message.toLowerCase();
 
-      // Transparent Self-Healing Recovery:
-      // If the backend ephemeral SQLite database was reset on Render and returns 404 "No account found",
-      // but this user was previously registered on this device, automatically re-register & log in!
+      // Transparent Self-Healing Recovery on ephemeral DB resets
       if (lower.includes("no account") || lower.includes("not found") || lower.includes("404")) {
         const saved = getLocalSavedAccounts().find(
           (a) => a.email.toLowerCase() === cleanEmail
@@ -293,6 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               ...prev,
               token: restored.access_token,
               appUser: restored.user,
+              isDemoSession: false,
               isNewUser: false,
               isLoading: false,
               error: null,
@@ -300,7 +330,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }));
             return;
           } catch {
-            // If background re-registration fails, continue to report login error
+            // Fall through to report login error
           }
         }
       }
@@ -314,12 +344,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Email/password registration uses FastAPI + JWT directly and does NOT depend on Firebase
   const register = useCallback(async (payload: RegisterPayload, autoLogin: boolean = false) => {
-    if (!auth) {
-      setState((prev) => ({ ...prev, error: authUnavailableMessage }));
-      throw new Error(authUnavailableMessage);
-    }
-
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
     const cleanEmail = payload.email.trim().toLowerCase();
     try {
@@ -337,7 +363,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       });
 
-      // Securely store registered account locally for permanent persistence
       saveLocalAccount({
         name: payload.name.trim(),
         email: cleanEmail,
@@ -349,6 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (autoLogin) {
+        clearAuthStorage();
         localStorage.setItem("nourishnet_token", response.access_token);
         localStorage.setItem("nourishnet_user", JSON.stringify(response.user));
 
@@ -360,18 +386,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ...prev,
           token: response.access_token,
           appUser: response.user,
+          isDemoSession: false,
           isNewUser: true,
           isLoading: false,
           error: null,
           savedAccounts: getLocalSavedAccounts(),
         }));
       } else {
-        localStorage.removeItem("nourishnet_token");
-        localStorage.removeItem("nourishnet_user");
+        clearAuthStorage();
         setState((prev) => ({
           ...prev,
           token: null,
           appUser: null,
+          isDemoSession: false,
           isNewUser: false,
           isLoading: false,
           error: null,
@@ -391,6 +418,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Optional Firebase ID token verification
   const verifyAndLogin = useCallback(
     async (
       idToken: string,
@@ -400,8 +428,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       phone?: string,
     ) => {
       if (!auth) {
-        setState((prev) => ({ ...prev, error: authUnavailableMessage }));
-        throw new Error(authUnavailableMessage);
+        setState((prev) => ({ ...prev, error: firebaseUnavailableMessage }));
+        throw new Error(firebaseUnavailableMessage);
       }
 
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
@@ -418,6 +446,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         });
 
+        clearAuthStorage();
         localStorage.setItem("nourishnet_token", response.access_token);
         localStorage.setItem("nourishnet_user", JSON.stringify(response.user));
 
@@ -429,6 +458,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ...prev,
           token: response.access_token,
           appUser: response.user,
+          isDemoSession: false,
           isNewUser: response.is_new_user,
           isLoading: false,
           error: null,
@@ -479,13 +509,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Firebase sign out may fail if not initialized — that's OK
       }
     }
-    localStorage.removeItem("nourishnet_token");
-    localStorage.removeItem("nourishnet_user");
+    clearAuthStorage();
     setState((prev) => ({
       ...prev,
       firebaseUser: null,
       appUser: null,
       token: null,
+      isDemoSession: false,
       isLoading: false,
       isInitialLoading: false,
       isNewUser: false,
@@ -502,8 +532,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         ...state,
-        authAvailable,
-        authUnavailableMessage: authAvailable ? null : authUnavailableMessage,
+        firebaseAuthAvailable,
+        firebaseUnavailableMessage: firebaseAuthAvailable ? null : firebaseUnavailableMessage,
         login,
         register,
         verifyAndLogin,

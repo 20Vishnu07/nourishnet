@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import { type LatLngExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -17,7 +17,7 @@ L.Icon.Default.mergeOptions({
 const foodMarkerIcon = L.divIcon({
   className: "custom-map-marker",
   html: `<div style="
-    background: #059669;
+    background: #0d7a5f;
     color: white;
     width: 36px;
     height: 36px;
@@ -26,7 +26,7 @@ const foodMarkerIcon = L.divIcon({
     align-items: center;
     justify-content: center;
     font-size: 18px;
-    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.45);
+    box-shadow: 0 4px 10px rgba(13, 122, 95, 0.45);
     border: 2.5px solid #ffffff;
     cursor: pointer;
   ">🍲</div>`,
@@ -38,7 +38,7 @@ const foodMarkerIcon = L.divIcon({
 const radarCenterIcon = L.divIcon({
   className: "custom-map-marker",
   html: `<div style="
-    background: #0284c7;
+    background: #1d63b8;
     color: white;
     width: 36px;
     height: 36px;
@@ -47,7 +47,7 @@ const radarCenterIcon = L.divIcon({
     align-items: center;
     justify-content: center;
     font-size: 18px;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.45);
+    box-shadow: 0 4px 10px rgba(29, 99, 184, 0.45);
     border: 2.5px solid #ffffff;
   ">🏢</div>`,
   iconSize: [36, 36],
@@ -57,6 +57,8 @@ const radarCenterIcon = L.divIcon({
 
 function RecenterMap({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
+  const lastCenteredRef = useRef<string>("");
+
   useEffect(() => {
     // Fix leaflet grey tiles on hidden or resized containers
     const timer1 = setTimeout(() => {
@@ -66,7 +68,9 @@ function RecenterMap({ lat, lng }: { lat: number; lng: number }) {
       map.invalidateSize();
     }, 500);
 
-    if (lat && lng && !isNaN(lat) && !isNaN(lng)) {
+    const coordKey = `${lat?.toFixed(4)},${lng?.toFixed(4)}`;
+    if (lat && lng && !isNaN(lat) && !isNaN(lng) && coordKey !== lastCenteredRef.current) {
+      lastCenteredRef.current = coordKey;
       map.setView([lat, lng], map.getZoom());
     }
     return () => {
@@ -189,7 +193,7 @@ export default function DonationMap({
             type="submit"
             disabled={isSearching || !searchQuery.trim()}
             style={{
-              background: isSearching ? "#94a3b8" : "#0284c7",
+              background: isSearching ? "#94a3b8" : "#1d63b8",
               color: "#ffffff",
               border: "none",
               borderRadius: "8px",
@@ -208,7 +212,7 @@ export default function DonationMap({
               onClick={onDetectLocation}
               disabled={detecting}
               style={{
-                background: detecting ? "#94a3b8" : "#059669",
+                background: detecting ? "#94a3b8" : "#0d7a5f",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "8px",

@@ -222,7 +222,7 @@ export default function DonorDashboard() {
       // Colorful blasting papers confetti celebration for food donor
       blastPaperConfetti({
         particleCount: 220,
-        colors: ["#10b981", "#059669", "#34d399", "#f59e0b", "#3b82f6", "#ef4444", "#ec4899", "#8b5cf6"],
+        colors: ["#10b981", "#0d7a5f", "#34d399", "#f59e0b", "#3b82f6", "#ef4444", "#ec4899", "#8b5cf6"],
       });
       setShowCelebration(true);
     } catch (err) {
@@ -266,10 +266,10 @@ export default function DonorDashboard() {
       {/* Top Real-time Network Indicator */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.45rem", fontWeight: 800, color: "#0f172a" }}>
+          <h2 style={{ margin: 0, fontSize: "1.45rem", fontWeight: 800, color: "#14221b" }}>
             🍲 {t("donor.title")}
           </h2>
-          <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+          <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "#4b5b53" }}>
             Manage your surplus food donations and track pickups by local shelters.
           </p>
         </div>
@@ -293,8 +293,8 @@ export default function DonorDashboard() {
           <button
             onClick={() => setActiveTab(activeTab === "create" ? "overview" : "create")}
             style={{
-              background: activeTab === "create" ? "#f1f5f9" : "#059669",
-              color: activeTab === "create" ? "#0f172a" : "#ffffff",
+              background: activeTab === "create" ? "#f1f5f9" : "#0d7a5f",
+              color: activeTab === "create" ? "#14221b" : "#ffffff",
               border: activeTab === "create" ? "1px solid #cbd5e1" : "none",
               padding: "7px 16px",
               borderRadius: "10px",
@@ -340,7 +340,7 @@ export default function DonorDashboard() {
       {showCelebration && (
         <div
           style={{
-            background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+            background: "linear-gradient(135deg, #0d7a5f 0%, #10b981 100%)",
             color: "#ffffff",
             padding: "1.25rem 1.5rem",
             borderRadius: "14px",
@@ -396,23 +396,23 @@ export default function DonorDashboard() {
       >
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🍲</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0f172a" }}>{myDonations.length}</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Total Donations Posted</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#14221b" }}>{myDonations.length}</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Total Donations Posted</div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>⚖️</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#059669" }}>{totalKg.toFixed(1)} kg</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Surplus Food Rescued</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0d7a5f" }}>{totalKg.toFixed(1)} kg</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Surplus Food Rescued</div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🍽️</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0284c7" }}>~{totalMeals}</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Meals Provided</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#1d63b8" }}>~{totalMeals}</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Meals Provided</div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🌿</div>
           <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#16a34a" }}>~{co2Prevented} kg</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>CO₂ Emissions Saved</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>CO₂ Emissions Saved</div>
         </div>
       </div>
 
@@ -421,7 +421,7 @@ export default function DonorDashboard() {
         style={{
           display: "flex",
           gap: "8px",
-          borderBottom: "2px solid #e2e8f0",
+          borderBottom: "2px solid #e7e5df",
           paddingBottom: "4px",
           overflowX: "auto",
         }}
@@ -431,11 +431,11 @@ export default function DonorDashboard() {
           style={{
             background: "none",
             border: "none",
-            borderBottom: activeTab === "overview" ? "3px solid #059669" : "3px solid transparent",
+            borderBottom: activeTab === "overview" ? "3px solid #0d7a5f" : "3px solid transparent",
             padding: "10px 18px",
             fontSize: "0.95rem",
             fontWeight: 700,
-            color: activeTab === "overview" ? "#059669" : "#64748b",
+            color: activeTab === "overview" ? "#0d7a5f" : "#4b5b53",
             cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
@@ -452,11 +452,11 @@ export default function DonorDashboard() {
           style={{
             background: "none",
             border: "none",
-            borderBottom: activeTab === "create" ? "3px solid #059669" : "3px solid transparent",
+            borderBottom: activeTab === "create" ? "3px solid #0d7a5f" : "3px solid transparent",
             padding: "10px 18px",
             fontSize: "0.95rem",
             fontWeight: 700,
-            color: activeTab === "create" ? "#059669" : "#64748b",
+            color: activeTab === "create" ? "#0d7a5f" : "#4b5b53",
             cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
@@ -473,11 +473,11 @@ export default function DonorDashboard() {
           style={{
             background: "none",
             border: "none",
-            borderBottom: activeTab === "donations" ? "3px solid #059669" : "3px solid transparent",
+            borderBottom: activeTab === "donations" ? "3px solid #0d7a5f" : "3px solid transparent",
             padding: "10px 18px",
             fontSize: "0.95rem",
             fontWeight: 700,
-            color: activeTab === "donations" ? "#059669" : "#64748b",
+            color: activeTab === "donations" ? "#0d7a5f" : "#4b5b53",
             cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
@@ -491,7 +491,7 @@ export default function DonorDashboard() {
             style={{
               fontSize: "0.75rem",
               background: activeTab === "donations" ? "#ecfdf5" : "#f1f5f9",
-              color: activeTab === "donations" ? "#059669" : "#64748b",
+              color: activeTab === "donations" ? "#0d7a5f" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
             }}
@@ -507,7 +507,7 @@ export default function DonorDashboard() {
           {/* Welcome Action Hero Banner */}
           <div
             style={{
-              background: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+              background: "linear-gradient(135deg, #0d7a5f 0%, #085c47 100%)",
               borderRadius: "16px",
               padding: "2rem",
               color: "#ffffff",
@@ -534,7 +534,7 @@ export default function DonorDashboard() {
               onClick={() => setActiveTab("create")}
               style={{
                 background: "#ffffff",
-                color: "#047857",
+                color: "#085c47",
                 border: "none",
                 borderRadius: "12px",
                 padding: "12px 24px",
@@ -556,13 +556,13 @@ export default function DonorDashboard() {
           </div>
 
           {/* Active Listings & Information Board */}
-          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.5rem", border: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.5rem", border: "1px solid #e7e5df", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
               <div>
-                <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
+                <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#14221b" }}>
                   📦 Active Food Listings & Real-Time Status
                 </h4>
-                <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "#64748b" }}>
+                <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "#4b5b53" }}>
                   Live overview of meals currently published, claimed, or being transported.
                 </p>
               </div>
@@ -572,7 +572,7 @@ export default function DonorDashboard() {
                   style={{
                     background: "none",
                     border: "none",
-                    color: "#059669",
+                    color: "#0d7a5f",
                     fontWeight: 700,
                     fontSize: "0.85rem",
                     cursor: "pointer",
@@ -585,16 +585,16 @@ export default function DonorDashboard() {
             </div>
 
             {myDonations.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "2.5rem 1rem", background: "#f8fafc", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
+              <div style={{ textAlign: "center", padding: "2.5rem 1rem", background: "#faf8f4", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
                 <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>🥣</div>
                 <h5 style={{ margin: "0 0 0.25rem", fontSize: "1rem", color: "#334155", fontWeight: 700 }}>No Active Donations Posted Yet</h5>
-                <p style={{ margin: "0 0 1rem", fontSize: "0.82rem", color: "#64748b" }}>
+                <p style={{ margin: "0 0 1rem", fontSize: "0.82rem", color: "#4b5b53" }}>
                   Have surplus bread, cooked lunch, or fresh produce today? Post a batch to connect with local shelters immediately.
                 </p>
                 <button
                   onClick={() => setActiveTab("create")}
                   style={{
-                    background: "#059669",
+                    background: "#0d7a5f",
                     color: "#ffffff",
                     border: "none",
                     borderRadius: "8px",
@@ -613,10 +613,10 @@ export default function DonorDashboard() {
                   <div
                     key={d.id}
                     style={{
-                      border: "1px solid #e2e8f0",
+                      border: "1px solid #e7e5df",
                       borderRadius: "12px",
                       padding: "1rem",
-                      background: "#f8fafc",
+                      background: "#faf8f4",
                       display: "flex",
                       flexDirection: "column",
                       justifyContent: "space-between",
@@ -625,7 +625,7 @@ export default function DonorDashboard() {
                   >
                     <div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "6px" }}>
-                        <span style={{ fontWeight: 800, fontSize: "0.98rem", color: "#0f172a" }}>
+                        <span style={{ fontWeight: 800, fontSize: "0.98rem", color: "#14221b" }}>
                           {d.food_type}
                         </span>
                         <span
@@ -648,7 +648,7 @@ export default function DonorDashboard() {
                                 : d.status === "claimed"
                                 ? "#1e40af"
                                 : d.status === "picked_up"
-                                ? "#b45309"
+                                ? "#9a5414"
                                 : "#166534",
                             border: `1px solid ${
                               d.status === "available"
@@ -674,12 +674,12 @@ export default function DonorDashboard() {
                       <div style={{ fontSize: "0.85rem", color: "#475569" }}>
                         <strong>Quantity:</strong> {d.quantity} {d.unit}
                       </div>
-                      <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "4px" }}>
+                      <div style={{ fontSize: "0.78rem", color: "#4b5b53", marginTop: "4px" }}>
                         Expires: {new Date(d.expiry_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </div>
                     </div>
 
-                    <div style={{ fontSize: "0.75rem", color: "#94a3b8", borderTop: "1px solid #e2e8f0", paddingTop: "6px" }}>
+                    <div style={{ fontSize: "0.75rem", color: "#94a3b8", borderTop: "1px solid #e7e5df", paddingTop: "6px" }}>
                       Posted: {new Date(d.created_at).toLocaleDateString()}
                     </div>
                   </div>
@@ -690,32 +690,32 @@ export default function DonorDashboard() {
 
           {/* Safety, Packaging & Guidelines */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
-            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🌡️</div>
-              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#14221b" }}>
                 Temperature & Freshness Control
               </h5>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "0.8rem", color: "#4b5b53", lineHeight: 1.5 }}>
                 Keep prepared hot food above 60°C or chilled below 5°C before courier handover to maintain maximum nutrition and safety.
               </p>
             </div>
 
-            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🍱</div>
-              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#14221b" }}>
                 Clean Food-Grade Packaging
               </h5>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "0.8rem", color: "#4b5b53", lineHeight: 1.5 }}>
                 Pack meals in sealed, clean containers or boxes with food type and prep time marked to make distribution rapid for shelters.
               </p>
             </div>
 
-            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🤝</div>
-              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#14221b" }}>
                 Direct Courier Coordination
               </h5>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "0.8rem", color: "#4b5b53", lineHeight: 1.5 }}>
                 When a shelter claims your food, volunteer couriers receive pickup directions directly to your designated door.
               </p>
             </div>
@@ -728,7 +728,7 @@ export default function DonorDashboard() {
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           {/* Sub-filter chips */}
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#64748b", marginRight: "4px" }}>Filter:</span>
+            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#4b5b53", marginRight: "4px" }}>Filter:</span>
             {[
               { id: "all", label: "All Donations", count: myDonations.length },
               { id: "available", label: "🟢 Available", count: availableCount },
@@ -739,9 +739,9 @@ export default function DonorDashboard() {
                 key={f.id}
                 onClick={() => setStatusFilter(f.id as "all" | "available" | "claimed" | "delivered")}
                 style={{
-                  background: statusFilter === f.id ? "#059669" : "#ffffff",
+                  background: statusFilter === f.id ? "#0d7a5f" : "#ffffff",
                   color: statusFilter === f.id ? "#ffffff" : "#475569",
-                  border: `1px solid ${statusFilter === f.id ? "#059669" : "#cbd5e1"}`,
+                  border: `1px solid ${statusFilter === f.id ? "#0d7a5f" : "#cbd5e1"}`,
                   borderRadius: "20px",
                   padding: "5px 14px",
                   fontSize: "0.8rem",
@@ -766,10 +766,10 @@ export default function DonorDashboard() {
               }}
             >
               <div style={{ fontSize: "3rem", marginBottom: "0.75rem" }}>🍲</div>
-              <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.25rem", color: "#0f172a" }}>
+              <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.25rem", color: "#14221b" }}>
                 {statusFilter === "all" ? "No donations posted yet" : `No donations matching "${statusFilter}"`}
               </h3>
-              <p style={{ margin: "0 auto 1.25rem", color: "#64748b", fontSize: "0.9rem", maxWidth: "420px" }}>
+              <p style={{ margin: "0 auto 1.25rem", color: "#4b5b53", fontSize: "0.9rem", maxWidth: "420px" }}>
                 {statusFilter === "all"
                   ? "Post your surplus cooked meals, bakery goods, or produce to share with local community shelters."
                   : "Try clearing your filter or post a new donation."}
@@ -777,7 +777,7 @@ export default function DonorDashboard() {
               <button
                 onClick={() => setActiveTab("create")}
                 style={{
-                  background: "#059669",
+                  background: "#0d7a5f",
                   color: "#ffffff",
                   border: "none",
                   padding: "10px 22px",
@@ -800,7 +800,7 @@ export default function DonorDashboard() {
                     background: "#ffffff",
                     borderRadius: "14px",
                     padding: "1.25rem",
-                    border: "1px solid #e2e8f0",
+                    border: "1px solid #e7e5df",
                     boxShadow: "0 2px 6px rgba(0,0,0,0.04)",
                     display: "flex",
                     flexDirection: "column",
@@ -810,7 +810,7 @@ export default function DonorDashboard() {
                 >
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-                      <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
+                      <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#14221b" }}>
                         {d.food_type}
                       </h4>
                       <span style={styles.status(d.status)}>
@@ -819,11 +819,11 @@ export default function DonorDashboard() {
                     </div>
 
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" }}>
-                      <span style={{ fontSize: "1rem", fontWeight: 800, color: "#059669" }}>
+                      <span style={{ fontSize: "1rem", fontWeight: 800, color: "#0d7a5f" }}>
                         📦 {d.quantity} {d.unit}
                       </span>
                       <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>•</span>
-                      <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                      <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>
                         ⏰ Expires: {new Date(d.expiry_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({new Date(d.expiry_time).toLocaleDateString()})
                       </span>
                     </div>
@@ -838,7 +838,7 @@ export default function DonorDashboard() {
                             height: "140px",
                             objectFit: "cover",
                             borderRadius: "10px",
-                            border: "1px solid #e2e8f0",
+                            border: "1px solid #e7e5df",
                           }}
                         />
                       </div>
@@ -853,7 +853,7 @@ export default function DonorDashboard() {
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{
-                          color: "#059669",
+                          color: "#0d7a5f",
                           textDecoration: "none",
                           fontWeight: 700,
                           fontSize: "0.75rem",
@@ -924,14 +924,14 @@ export default function DonorDashboard() {
 
       {/* TAB 2: POST SURPLUS FOOD */}
       {activeTab === "create" && (
-        <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.75rem", border: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+        <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.75rem", border: "1px solid #e7e5df", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <button
               onClick={() => setActiveTab("overview")}
               style={{
                 background: "none",
                 border: "none",
-                color: "#059669",
+                color: "#0d7a5f",
                 fontWeight: 700,
                 fontSize: "0.88rem",
                 cursor: "pointer",
@@ -943,13 +943,13 @@ export default function DonorDashboard() {
             >
               ← Back to Overview Homepage
             </button>
-            <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Step 1 of 1: Batch Details & Location</span>
+            <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>Step 1 of 1: Batch Details & Location</span>
           </div>
 
-          <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.25rem", color: "#0f172a", fontWeight: 800 }}>
+          <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.25rem", color: "#14221b", fontWeight: 800 }}>
             ➕ Post Surplus Food for Redistribution
           </h3>
-          <p style={{ margin: "0 0 1.25rem", fontSize: "0.85rem", color: "#64748b" }}>
+          <p style={{ margin: "0 0 1.25rem", fontSize: "0.85rem", color: "#4b5b53" }}>
             Fill in details of your surplus food. It will immediately appear on the live radar for nearby verified shelters to claim.
           </p>
 
@@ -985,10 +985,10 @@ export default function DonorDashboard() {
               </div>
               <p style={{ margin: "2px 0 0", fontSize: "0.9rem", color: "#334155" }}>
                 {t("donor.expectedSurplus")}{" "}
-                <strong style={{ color: "#059669", fontSize: "1.1rem" }}>
+                <strong style={{ color: "#0d7a5f", fontSize: "1.1rem" }}>
                   ~{prediction.predicted_surplus_kg} kg
                 </strong>{" "}
-                <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>
                   ({t("donor.confidence")} {Math.round(prediction.confidence * 100)}%)
                 </span>
               </p>
@@ -1005,9 +1005,9 @@ export default function DonorDashboard() {
                   key={c.label}
                   onClick={() => setFoodType(c.val)}
                   style={{
-                    background: foodType === c.val ? "#ecfdf5" : "#f8fafc",
-                    color: foodType === c.val ? "#059669" : "#334155",
-                    border: `1px solid ${foodType === c.val ? "#10b981" : "#e2e8f0"}`,
+                    background: foodType === c.val ? "#ecfdf5" : "#faf8f4",
+                    color: foodType === c.val ? "#0d7a5f" : "#334155",
+                    border: `1px solid ${foodType === c.val ? "#10b981" : "#e7e5df"}`,
                     borderRadius: "18px",
                     padding: "6px 14px",
                     fontSize: "0.85rem",
@@ -1078,8 +1078,8 @@ export default function DonorDashboard() {
 
             <div style={styles.field}>
               <label style={{ ...styles.label, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>📸 Food & Packaging Photo <span style={{ fontWeight: 400, color: "#64748b", fontSize: "0.8rem" }}>(Optional)</span></span>
-                <span style={{ fontSize: "0.75rem", color: "#059669", fontWeight: 600 }}>Helps NGO & Volunteer inspect packaging</span>
+                <span>📸 Food & Packaging Photo <span style={{ fontWeight: 400, color: "#4b5b53", fontSize: "0.8rem" }}>(Optional)</span></span>
+                <span style={{ fontSize: "0.75rem", color: "#0d7a5f", fontWeight: 600 }}>Helps NGO & Volunteer inspect packaging</span>
               </label>
               {foodPhoto ? (
                 <div style={{ position: "relative", display: "inline-block", marginTop: "0.35rem" }}>
@@ -1133,7 +1133,7 @@ export default function DonorDashboard() {
                     padding: "1rem",
                     border: "2px dashed #cbd5e1",
                     borderRadius: "10px",
-                    background: "#f8fafc",
+                    background: "#faf8f4",
                     cursor: "pointer",
                     transition: "border-color 0.2s, background 0.2s",
                     marginTop: "0.35rem",
@@ -1144,7 +1144,7 @@ export default function DonorDashboard() {
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.borderColor = "#cbd5e1";
-                    e.currentTarget.style.background = "#f8fafc";
+                    e.currentTarget.style.background = "#faf8f4";
                   }}
                 >
                   <input
@@ -1194,7 +1194,7 @@ const statsCardStyle: React.CSSProperties = {
   background: "#ffffff",
   borderRadius: "14px",
   padding: "1.25rem",
-  border: "1px solid #e2e8f0",
+  border: "1px solid #e7e5df",
   boxShadow: "0 2px 4px rgba(0,0,0,0.03)",
   textAlign: "center",
 };
@@ -1214,22 +1214,22 @@ const styles = {
   field: { flex: 1, minWidth: "200px" },
   label: { display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "4px", color: "#333" },
   input: { width: "100%", padding: "0.6rem", borderRadius: "6px", border: "1px solid #ddd", fontSize: "0.9rem", boxSizing: "border-box" as const },
-  button: { padding: "0.8rem", borderRadius: "10px", border: "none", background: "#059669", color: "white", fontSize: "1rem", fontWeight: 700, cursor: "pointer", boxShadow: "0 2px 4px rgba(5, 150, 105, 0.2)" },
+  button: { padding: "0.8rem", borderRadius: "10px", border: "none", background: "#0d7a5f", color: "white", fontSize: "1rem", fontWeight: 700, cursor: "pointer", boxShadow: "0 2px 4px rgba(5, 150, 105, 0.2)" },
   error: { background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: "8px", padding: "0.75rem", color: "#b91c1c", fontSize: "0.85rem", marginBottom: "1rem" },
   success: { background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "8px", padding: "0.75rem", color: "#065f46", fontSize: "0.85rem", marginBottom: "1rem" },
-  hr: { border: "none", borderTop: "1px solid #e2e8f0", margin: "2rem 0" },
+  hr: { border: "none", borderTop: "1px solid #e7e5df", margin: "2rem 0" },
   empty: { color: "#94a3b8", textAlign: "center" as const, padding: "2rem" },
   list: { display: "flex", flexDirection: "column" as const, gap: "0.5rem" },
-  card: { background: "#ffffff", borderRadius: "10px", padding: "1rem 1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" },
+  card: { background: "#ffffff", borderRadius: "10px", padding: "1rem 1.25rem", border: "1px solid #e7e5df", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" },
   cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "center" },
-  cardInfo: { margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.85rem" },
+  cardInfo: { margin: "0.25rem 0 0", color: "#4b5b53", fontSize: "0.85rem" },
   status: (s: string) => ({
     fontSize: "0.75rem",
     fontWeight: 700,
     padding: "3px 10px",
     borderRadius: "12px",
     color: "white",
-    background: statusColors[s] || "#64748b",
+    background: statusColors[s] || "#4b5b53",
     textTransform: "uppercase" as const,
   }),
 };

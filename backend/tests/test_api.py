@@ -169,7 +169,7 @@ def test_production_settings_reject_placeholder_jwt_secret():
     from app.config import Settings
 
     with pytest.raises(ValidationError, match="SECRET_KEY"):
-        Settings(app_env="production")
+        Settings(_env_file=None, app_env="production")
 
 
 def test_auth_register_and_login():

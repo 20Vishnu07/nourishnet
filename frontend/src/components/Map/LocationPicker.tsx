@@ -69,14 +69,17 @@ export default function LocationPicker({
   const [readableAddress, setReadableAddress] = useState<string>("");
   const markerRef = useRef<L.Marker | null>(null);
 
-  // Auto reverse-geocode whenever coordinates change
+  // Auto reverse-geocode whenever coordinates change (debounced to prevent API rate-limiting)
   useEffect(() => {
     let active = true;
-    reverseGeocodeAddress(safeLat, safeLng).then((addr) => {
-      if (active && addr) setReadableAddress(addr);
-    });
+    const timer = setTimeout(() => {
+      reverseGeocodeAddress(safeLat, safeLng).then((addr) => {
+        if (active && addr) setReadableAddress(addr);
+      });
+    }, 350);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [safeLat, safeLng]);
 
@@ -151,7 +154,7 @@ export default function LocationPicker({
             type="submit"
             disabled={isSearching || !searchQuery.trim()}
             style={{
-              background: isSearching ? "#94a3b8" : "#059669",
+              background: isSearching ? "#94a3b8" : "#0d7a5f",
               color: "#ffffff",
               border: "none",
               borderRadius: "8px",
@@ -241,7 +244,7 @@ export default function LocationPicker({
               <br />
               {readableAddress || `${safeLat.toFixed(4)}, ${safeLng.toFixed(4)}`}
               <br />
-              <small style={{ color: "#059669" }}>💡 Drag marker or click map to move</small>
+              <small style={{ color: "#0d7a5f" }}>💡 Drag marker or click map to move</small>
             </Popup>
           </Marker>
           <ClickHandler onPositionChange={onPositionChange} />
@@ -272,7 +275,7 @@ export default function LocationPicker({
           <div style={{ display: "flex", flexDirection: "column", gap: "2px", maxWidth: "70%" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#0f172a", fontWeight: 600 }}>
               <span>📍 {isAutoDetected ? "Detected Area:" : "Selected Location:"}</span>
-              <span style={{ color: "#059669", fontWeight: 700 }}>
+              <span style={{ color: "#0d7a5f", fontWeight: 700 }}>
                 {readableAddress || `${safeLat.toFixed(4)}, ${safeLng.toFixed(4)}`}
               </span>
             </div>
@@ -287,7 +290,7 @@ export default function LocationPicker({
               onClick={onDetectLocation}
               disabled={detecting}
               style={{
-                background: detecting ? "#94a3b8" : "#059669",
+                background: detecting ? "#94a3b8" : "#0d7a5f",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "6px",

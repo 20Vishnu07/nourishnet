@@ -1,14 +1,19 @@
 .landing-page {
-  --landing-ink: #10251f;
-  --landing-muted: #52635d;
-  --landing-green: #087f5b;
-  --landing-green-dark: #056044;
-  --landing-green-soft: #e8f5ef;
-  --landing-border: #dce7e1;
+  --landing-ink: #14221b;
+  --landing-muted: #4b5b53;
+  --landing-green: #0d7a5f;
+  --landing-green-dark: #085c47;
+  --landing-green-soft: #ecfdf7;
+  --landing-ngo: #1d63b8;
+  --landing-ngo-dark: #154d92;
+  --landing-vol: #c26d1f;
+  --landing-vol-dark: #9a5414;
+  --landing-border: #e7e5df;
   --landing-surface: #ffffff;
-  --landing-wash: #f5f8f6;
+  --landing-wash: #faf8f4;
   color: var(--landing-ink);
   background: var(--landing-wash);
+  font-family: var(--font-main);
   overflow-x: clip;
 }
 
@@ -235,12 +240,13 @@
 }
 
 .landing-hero h1 {
-  max-width: 12ch;
+  max-width: 13ch;
   margin: 0;
-  font-size: clamp(2.65rem, 5.4vw, 4.65rem);
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 4.35rem);
   font-weight: 800;
-  letter-spacing: -0.065em;
-  line-height: 1.04;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
 }
 
 .landing-hero__description {
@@ -360,9 +366,10 @@
 .landing-section__heading h2,
 .landing-cta h2 {
   margin: 0;
-  font-size: clamp(1.9rem, 3.5vw, 2.8rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 3.5vw, 2.75rem);
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.03em;
   line-height: 1.14;
 }
 
@@ -440,11 +447,43 @@
 }
 
 .landing-role-card--ngo .landing-role-card__badge {
-  color: #075985;
+  color: var(--landing-ngo);
+}
+
+.landing-role-card--ngo .landing-button--primary {
+  border-color: var(--landing-ngo);
+  background: var(--landing-ngo);
+}
+
+.landing-role-card--ngo .landing-button--primary:hover {
+  border-color: var(--landing-ngo-dark);
+  background: var(--landing-ngo-dark);
+}
+
+.landing-role-card--ngo .landing-button--outline:hover {
+  border-color: var(--landing-ngo);
+  background: #eff6ff;
+  color: var(--landing-ngo-dark);
 }
 
 .landing-role-card--volunteer .landing-role-card__badge {
-  color: #854d0e;
+  color: var(--landing-vol);
+}
+
+.landing-role-card--volunteer .landing-button--primary {
+  border-color: var(--landing-vol);
+  background: var(--landing-vol);
+}
+
+.landing-role-card--volunteer .landing-button--primary:hover {
+  border-color: var(--landing-vol-dark);
+  background: var(--landing-vol-dark);
+}
+
+.landing-role-card--volunteer .landing-button--outline:hover {
+  border-color: var(--landing-vol);
+  background: #fffbeb;
+  color: var(--landing-vol-dark);
 }
 
 .landing-process {

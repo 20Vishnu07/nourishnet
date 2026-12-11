@@ -13,6 +13,7 @@ interface LocationState extends LocationCoords {
   loading: boolean;
   isAutoDetected: boolean;
   isGpsPrecise: boolean;
+  permissionState: "granted" | "prompt" | "denied" | "unknown";
 }
 
 export const DEFAULT_LOCATION: LocationCoords = {
@@ -196,10 +197,21 @@ export function useGeolocation() {
     loading: true,
     isAutoDetected: false,
     isGpsPrecise: false,
+    permissionState: "unknown",
   });
 
   const requestLocation = useCallback(async (): Promise<LocationCoords> => {
     setLocation((prev) => ({ ...prev, loading: true, error: null }));
+
+    let detectedPerm: LocationState["permissionState"] = "unknown";
+    if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+        detectedPerm = perm.state;
+      } catch {
+        // Permissions API unsupported in some browsers
+      }
+    }
 
     // Step 1: Try HTML5 Browser GPS (High accuracy, 12s timeout)
     if (typeof window !== "undefined" && "geolocation" in navigator) {
@@ -226,7 +238,10 @@ export function useGeolocation() {
                 accuracy,
               });
             },
-            () => resolve(null),
+            (geoErr) => {
+              if (geoErr.code === 1) detectedPerm = "denied";
+              resolve(null);
+            },
             { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
           );
         });
@@ -239,6 +254,7 @@ export function useGeolocation() {
             loading: false,
             isAutoDetected: true,
             isGpsPrecise: isPrecise,
+            permissionState: "granted",
           });
           return gpsCoords;
         }
@@ -261,10 +277,14 @@ export function useGeolocation() {
       const resolvedCoords = { ...ipCoords, city: readableName, accuracy: 2500 };
       setLocation({
         ...resolvedCoords,
-        error: null,
+        error:
+          detectedPerm === "denied"
+            ? "Browser GPS permission is blocked — showing approximate IP area. Enable location permission or search on the map."
+            : null,
         loading: false,
         isAutoDetected: true,
         isGpsPrecise: false,
+        permissionState: detectedPerm,
       });
       return resolvedCoords;
     }
@@ -273,10 +293,14 @@ export function useGeolocation() {
     const fallback: LocationCoords = { ...DEFAULT_LOCATION };
     setLocation({
       ...fallback,
-      error: "Location auto-detection unavailable. You can search or select on the map.",
+      error:
+        detectedPerm === "denied"
+          ? "Browser GPS permission denied. Use the map search bar or enable location access in browser settings."
+          : "Location auto-detection unavailable. You can search or select on the map.",
       loading: false,
       isAutoDetected: false,
       isGpsPrecise: false,
+      permissionState: detectedPerm,
     });
     return fallback;
   }, []);
@@ -286,6 +310,9 @@ export function useGeolocation() {
     requestLocation();
 
     let watchId: number | null = null;
+    let lastGeocodedLat = 0;
+    let lastGeocodedLng = 0;
+
     if (typeof window !== "undefined" && "geolocation" in navigator) {
       try {
         watchId = navigator.geolocation.watchPosition(
@@ -294,7 +321,6 @@ export function useGeolocation() {
             const detectedLng = pos.coords.longitude;
             const acc = pos.coords.accuracy;
 
-            // Only override if accuracy is good (<= 150m) or previous source wasn't precise GPS
             setLocation((prev) => {
               if (prev.source === "gps" && (prev.accuracy || 999) < acc && acc > 50) {
                 return prev;
@@ -307,10 +333,24 @@ export function useGeolocation() {
                 source: "gps",
                 isAutoDetected: true,
                 isGpsPrecise: acc <= 100,
+                permissionState: "granted",
                 loading: false,
                 error: null,
               };
             });
+
+            // Refresh readable city name if moved noticeably from last reverse-geocoded point
+            if (
+              Math.abs(detectedLat - lastGeocodedLat) > 0.005 ||
+              Math.abs(detectedLng - lastGeocodedLng) > 0.005
+            ) {
+              lastGeocodedLat = detectedLat;
+              lastGeocodedLng = detectedLng;
+              const addr = await reverseGeocodeAddress(detectedLat, detectedLng);
+              if (addr) {
+                setLocation((prev) => ({ ...prev, city: addr }));
+              }
+            }
           },
           () => {
             /* ignore watch error */

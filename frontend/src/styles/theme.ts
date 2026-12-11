@@ -1,44 +1,56 @@
+export const fonts = {
+  display: "var(--font-display, 'Outfit', 'Plus Jakarta Sans', sans-serif)",
+  body: "var(--font-main, 'Plus Jakarta Sans', sans-serif)",
+};
+
 export const colors = {
-  primary: "#059669",        // Forest Emerald
-  primaryHover: "#047857",   // Deep Forest
-  primaryDark: "#047857",    // Deep Emerald
-  primaryLight: "#ecfdf5",   // Pale Mint Tint
-  primaryGlow: "rgba(16, 185, 129, 0.2)",
-  
-  accent: "#f59e0b",         // Harvest Amber
-  accentHover: "#d97706",    // Warm Tangerine Ochre
+  primary: "#0d7a5f",        // Botanical Emerald
+  primaryHover: "#085c47",   // Deep Forest Emerald
+  primaryDark: "#085c47",    // Deep Forest Emerald
+  primaryLight: "#ecfdf7",   // Soft Mint Mist
+  primaryBorder: "#a7f3d0",
+  primaryGlow: "rgba(13, 122, 95, 0.18)",
+
+  accent: "#c26d1f",         // Warm Harvest Terracotta
+  accentHover: "#9a5414",    // Deep Ochre
   accentLight: "#fffbeb",    // Sunlit Cream
-  
-  ngoAccent: "#0284c7",      // Sky Blue for NGOs
-  ngoLight: "#f0f9ff",
-  
-  donorAccent: "#059669",    // Emerald for Donors
-  donorLight: "#ecfdf5",
-  
-  volunteerAccent: "#d97706",// Amber for Volunteers
+  accentBorder: "#fde68a",
+
+  ngoAccent: "#1d63b8",      // Deep Coastal Sapphire
+  ngoHover: "#154d92",       // Navy Sapphire
+  ngoLight: "#eff6ff",       // Soft Sky Wash
+  ngoBorder: "#bfdbfe",
+
+  donorAccent: "#0d7a5f",    // Botanical Emerald for Donors
+  donorLight: "#ecfdf7",
+  donorBorder: "#a7f3d0",
+
+  volunteerAccent: "#c26d1f",// Warm Terracotta for Volunteers
   volunteerLight: "#fffbeb",
-  
-  textDark: "#0f172a",       // Slate 900
-  textMuted: "#475569",      // Slate 600
-  textLight: "#94a3b8",      // Slate 400
-  
+  volunteerBorder: "#fde68a",
+
+  textDark: "#14221b",       // Deep Forest Charcoal
+  textMuted: "#4b5b53",      // Warm Sage Slate
+  textLight: "#7c8b83",      // Soft Sage Gray
+
   surface: "#ffffff",
-  surfaceSubtle: "#f8fafc",
+  surfaceSubtle: "#faf8f4",  // Warm Alabaster Canvas
+  surfaceMuted: "#f3f0e8",   // Soft Stone Wash
   surfaceCard: "#ffffff",
-  
-  border: "#e2e8f0",
-  borderLight: "#f1f5f9",
-  
+
+  border: "#e7e5df",         // Warm Stone Hairline
+  borderLight: "#f2efe9",
+
   success: "#10b981",
-  warning: "#f59e0b",
-  danger: "#ef4444",
+  warning: "#d97706",
+  danger: "#dc2626",
   dangerLight: "#fef2f2",
 };
 
 export const shadows = {
-  sm: "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
-  md: "0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05)",
-  lg: "0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04)",
-  xl: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04)",
-  glow: "0 0 20px rgba(16, 185, 129, 0.25)",
+  sm: "0 1px 3px 0 rgba(20, 34, 27, 0.05)",
+  md: "0 4px 10px -2px rgba(20, 34, 27, 0.07), 0 2px 4px -2px rgba(20, 34, 27, 0.04)",
+  lg: "0 12px 24px -4px rgba(20, 34, 27, 0.08), 0 4px 8px -4px rgba(20, 34, 27, 0.04)",
+  xl: "0 22px 38px -8px rgba(20, 34, 27, 0.12), 0 8px 14px -6px rgba(20, 34, 27, 0.05)",
+  glow: "0 0 24px rgba(13, 122, 95, 0.2)",
 };

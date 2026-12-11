@@ -5,6 +5,7 @@ import { apiFetch } from "../../config/api";
 import { useGeolocation } from "../../hooks/useGeolocation";
 import { useRealtimeUpdates } from "../../hooks/useRealtimeUpdates";
 import { blastPaperConfetti } from "../../utils/confetti";
+import LiveTrackingMap from "../../components/Map/LiveTrackingMap";
 
 interface Donation {
   id: number;
@@ -78,6 +79,7 @@ export default function VolunteerDashboard() {
   const [deliveryPhotoMap, setDeliveryPhotoMap] = useState<Record<number, string>>({});
   const [simStep, setSimStep] = useState(0);
   const [showMissionCelebration, setShowMissionCelebration] = useState(false);
+  const [expandedMapClaimId, setExpandedMapClaimId] = useState<number | null>(null);
 
   const locationWatchIdRef = useRef<number | null>(null);
 
@@ -195,10 +197,11 @@ export default function VolunteerDashboard() {
   const activeDelivery = claims.find(
     (c) => c.status === "assigned" || c.status === "picked_up",
   );
+  const activeDeliveryId = activeDelivery?.id ?? null;
 
-  // Real-time high-accuracy GPS streaming effect
+  // Real-time high-accuracy GPS streaming effect (keyed by ID so 3s polling doesn't restart GPS watch)
   useEffect(() => {
-    if (!isSharingLocation || !activeDelivery) {
+    if (!isSharingLocation || !activeDeliveryId) {
       if (locationWatchIdRef.current !== null) {
         navigator.geolocation.clearWatch(locationWatchIdRef.current);
         locationWatchIdRef.current = null;
@@ -212,7 +215,7 @@ export default function VolunteerDashboard() {
           setCurrentLat(pos.coords.latitude);
           setCurrentLng(pos.coords.longitude);
           postLocation(
-            activeDelivery.id,
+            activeDeliveryId,
             pos.coords.latitude,
             pos.coords.longitude,
           );
@@ -230,7 +233,7 @@ export default function VolunteerDashboard() {
         locationWatchIdRef.current = null;
       }
     };
-  }, [isSharingLocation, activeDelivery, postLocation]);
+  }, [isSharingLocation, activeDeliveryId, postLocation]);
 
   const handleAutoDetectGps = async () => {
     setDetectingGps(true);
@@ -275,7 +278,7 @@ export default function VolunteerDashboard() {
       // Colorful blasting papers confetti celebration for accepting delivery mission
       blastPaperConfetti({
         particleCount: 220,
-        colors: ["#f59e0b", "#d97706", "#fbbf24", "#10b981", "#3b82f6", "#ef4444", "#ec4899", "#8b5cf6"],
+        colors: ["#f59e0b", "#c26d1f", "#fbbf24", "#10b981", "#3b82f6", "#ef4444", "#ec4899", "#8b5cf6"],
       });
       setShowMissionCelebration(true);
     } catch (err) {
@@ -332,7 +335,7 @@ export default function VolunteerDashboard() {
       if (newStatus === "delivered") {
         blastPaperConfetti({
           particleCount: 150,
-          colors: ["#10b981", "#34d399", "#059669"],
+          colors: ["#10b981", "#34d399", "#0d7a5f"],
         });
       }
       setDeliveryPhotoMap((prev) => {
@@ -359,8 +362,8 @@ export default function VolunteerDashboard() {
     const targetLat = claim.status === "picked_up" ? donation.pickup_lat + 0.01 : donation.pickup_lat;
     const targetLng = claim.status === "picked_up" ? donation.pickup_lng + 0.01 : donation.pickup_lng;
 
-    const simLat = userLat + (targetLat - userLat) * tRatio;
-    const simLng = userLng + (targetLng - userLng) * tRatio;
+    const simLat = currentLat + (targetLat - currentLat) * tRatio;
+    const simLng = currentLng + (targetLng - currentLng) * tRatio;
 
     postLocation(claim.id, simLat, simLng);
     setSuccess(`🚗 Simulated location advance: (${simLat.toFixed(4)}, ${simLng.toFixed(4)}) transmitted live to NGO!`);
@@ -386,10 +389,10 @@ export default function VolunteerDashboard() {
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.45rem", fontWeight: 800, color: "#0f172a" }}>
+          <h2 style={{ margin: 0, fontSize: "1.45rem", fontWeight: 800, color: "#14221b" }}>
             🚗 {t("volunteer.title")}
           </h2>
-          <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+          <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "#4b5b53" }}>
             Pick up surplus food from donors and transport it directly to local shelters in need.
           </p>
         </div>
@@ -400,7 +403,7 @@ export default function VolunteerDashboard() {
               padding: "5px 12px",
               borderRadius: "20px",
               background: isConnected ? "#fffbeb" : isFallbackMode ? "#fef3c7" : "#f1f5f9",
-              color: isConnected ? "#b45309" : isFallbackMode ? "#92400e" : "#475569",
+              color: isConnected ? "#9a5414" : isFallbackMode ? "#92400e" : "#475569",
               border: `1px solid ${isConnected ? "#fde68a" : isFallbackMode ? "#fde68a" : "#cbd5e1"}`,
               fontWeight: 700,
               display: "inline-flex",
@@ -413,8 +416,8 @@ export default function VolunteerDashboard() {
           <button
             onClick={() => setActiveTab(activeTab === "available" ? "overview" : "available")}
             style={{
-              background: activeTab === "available" ? "#f1f5f9" : "#d97706",
-              color: activeTab === "available" ? "#0f172a" : "#ffffff",
+              background: activeTab === "available" ? "#f1f5f9" : "#c26d1f",
+              color: activeTab === "available" ? "#14221b" : "#ffffff",
               border: activeTab === "available" ? "1px solid #cbd5e1" : "none",
               padding: "7px 16px",
               borderRadius: "10px",
@@ -460,7 +463,7 @@ export default function VolunteerDashboard() {
       {showMissionCelebration && (
         <div
           style={{
-            background: "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+            background: "linear-gradient(135deg, #c26d1f 0%, #f59e0b 100%)",
             color: "#ffffff",
             padding: "1.25rem 1.5rem",
             borderRadius: "14px",
@@ -516,23 +519,23 @@ export default function VolunteerDashboard() {
       >
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🎯</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#d97706" }}>{completedClaims.length}</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Missions Completed</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#c26d1f" }}>{completedClaims.length}</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Missions Completed</div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🚗</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0f172a" }}>{activeMissions.length}</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Active Deliveries In Progress</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#14221b" }}>{activeMissions.length}</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Active Deliveries In Progress</div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>📦</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#059669" }}>~{totalKgTransported.toFixed(1)} kg</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Food Rescued & Delivered</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0d7a5f" }}>~{totalKgTransported.toFixed(1)} kg</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Food Rescued & Delivered</div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🏅</div>
-          <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#b45309" }}>{rankTitle}</div>
-          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>Courier Status Tier</div>
+          <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#9a5414" }}>{rankTitle}</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Courier Status Tier</div>
         </div>
       </div>
 
@@ -552,7 +555,7 @@ export default function VolunteerDashboard() {
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span className="pulse-dot" style={{ background: "#d97706" }} />
+              <span className="pulse-dot" style={{ background: "#c26d1f" }} />
               <strong style={{ fontSize: "1.05rem", color: "#92400e" }}>
                 🚨 Active Delivery Mission #{primaryActiveMission.id} in Progress
               </strong>
@@ -560,7 +563,7 @@ export default function VolunteerDashboard() {
             <button
               onClick={() => setActiveTab("my_deliveries")}
               style={{
-                background: "#d97706",
+                background: "#c26d1f",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "8px",
@@ -585,7 +588,7 @@ export default function VolunteerDashboard() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
         <span style={{
           fontSize: "0.8rem",
-          color: isAutoDetected ? "#059669" : "#475569",
+          color: isAutoDetected ? "#0d7a5f" : "#475569",
           fontWeight: 600,
           display: "inline-flex",
           alignItems: "center",
@@ -593,7 +596,7 @@ export default function VolunteerDashboard() {
           background: isAutoDetected ? "#ecfdf5" : "#f1f5f9",
           padding: "5px 12px",
           borderRadius: "8px",
-          border: isAutoDetected ? "1px solid #a7f3d0" : "1px solid #e2e8f0",
+          border: isAutoDetected ? "1px solid #a7f3d0" : "1px solid #e7e5df",
         }}>
           📍 {isAutoDetected ? "Location Auto-Detected" : "Volunteer Location"}: {currentLat.toFixed(4)}, {currentLng.toFixed(4)}
         </span>
@@ -605,7 +608,7 @@ export default function VolunteerDashboard() {
             disabled={detectingGps}
             style={{
               ...styles.refreshBtn,
-              background: detectingGps ? "#94a3b8" : "#d97706",
+              background: detectingGps ? "#94a3b8" : "#c26d1f",
               color: "#ffffff",
               border: "none",
               fontWeight: 700,
@@ -643,7 +646,7 @@ export default function VolunteerDashboard() {
             fontSize: "0.88rem",
             cursor: "pointer",
             background: activeTab === "overview" ? "#ffffff" : "transparent",
-            color: activeTab === "overview" ? "#d97706" : "#64748b",
+            color: activeTab === "overview" ? "#c26d1f" : "#4b5b53",
             boxShadow: activeTab === "overview" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
             display: "flex",
             alignItems: "center",
@@ -667,7 +670,7 @@ export default function VolunteerDashboard() {
             fontSize: "0.88rem",
             cursor: "pointer",
             background: activeTab === "available" ? "#ffffff" : "transparent",
-            color: activeTab === "available" ? "#d97706" : "#64748b",
+            color: activeTab === "available" ? "#c26d1f" : "#4b5b53",
             boxShadow: activeTab === "available" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
             display: "flex",
             alignItems: "center",
@@ -678,8 +681,8 @@ export default function VolunteerDashboard() {
         >
           <span>📍 Open Delivery Requests</span>
           <span style={{
-            background: activeTab === "available" ? "#fef3c7" : "#e2e8f0",
-            color: activeTab === "available" ? "#b45309" : "#64748b",
+            background: activeTab === "available" ? "#fef3c7" : "#e7e5df",
+            color: activeTab === "available" ? "#9a5414" : "#4b5b53",
             padding: "2px 7px",
             borderRadius: "10px",
             fontSize: "0.75rem",
@@ -700,7 +703,7 @@ export default function VolunteerDashboard() {
             fontSize: "0.88rem",
             cursor: "pointer",
             background: activeTab === "my_deliveries" ? "#ffffff" : "transparent",
-            color: activeTab === "my_deliveries" ? "#d97706" : "#64748b",
+            color: activeTab === "my_deliveries" ? "#c26d1f" : "#4b5b53",
             boxShadow: activeTab === "my_deliveries" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
             display: "flex",
             alignItems: "center",
@@ -711,8 +714,8 @@ export default function VolunteerDashboard() {
         >
           <span>🚗 My Deliveries</span>
           <span style={{
-            background: activeTab === "my_deliveries" ? "#fef3c7" : "#e2e8f0",
-            color: activeTab === "my_deliveries" ? "#b45309" : "#64748b",
+            background: activeTab === "my_deliveries" ? "#fef3c7" : "#e7e5df",
+            color: activeTab === "my_deliveries" ? "#9a5414" : "#4b5b53",
             padding: "2px 7px",
             borderRadius: "10px",
             fontSize: "0.75rem",
@@ -728,7 +731,7 @@ export default function VolunteerDashboard() {
           {/* Welcome Action Hero Banner */}
           <div
             style={{
-              background: "linear-gradient(135deg, #d97706 0%, #b45309 100%)",
+              background: "linear-gradient(135deg, #c26d1f 0%, #9a5414 100%)",
               borderRadius: "16px",
               padding: "2rem",
               color: "#ffffff",
@@ -755,7 +758,7 @@ export default function VolunteerDashboard() {
               onClick={() => setActiveTab("available")}
               style={{
                 background: "#ffffff",
-                color: "#b45309",
+                color: "#9a5414",
                 border: "none",
                 borderRadius: "12px",
                 padding: "12px 24px",
@@ -777,13 +780,13 @@ export default function VolunteerDashboard() {
           </div>
 
           {/* Active Mission Cockpit Card */}
-          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.5rem", border: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.5rem", border: "1px solid #e7e5df", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
               <div>
-                <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
+                <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#14221b" }}>
                   📍 Active Mission Cockpit & Live Status
                 </h4>
-                <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "#64748b" }}>
+                <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "#4b5b53" }}>
                   Step-by-step progress for deliveries currently assigned to you.
                 </p>
               </div>
@@ -793,7 +796,7 @@ export default function VolunteerDashboard() {
                   style={{
                     background: "none",
                     border: "none",
-                    color: "#d97706",
+                    color: "#c26d1f",
                     fontWeight: 700,
                     fontSize: "0.85rem",
                     cursor: "pointer",
@@ -819,10 +822,10 @@ export default function VolunteerDashboard() {
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
                   <div>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#b45309", background: "#fde68a", padding: "3px 8px", borderRadius: "10px" }}>
+                    <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#9a5414", background: "#fde68a", padding: "3px 8px", borderRadius: "10px" }}>
                       ⚡ Mission #{primaryActiveMission.id} in Progress
                     </span>
-                    <h5 style={{ margin: "6px 0 2px", fontSize: "1.1rem", fontWeight: 800, color: "#0f172a" }}>
+                    <h5 style={{ margin: "6px 0 2px", fontSize: "1.1rem", fontWeight: 800, color: "#14221b" }}>
                       {donationDetails[primaryActiveMission.donation_id]?.food_type || "Surplus Food Rescue"}
                     </h5>
                     <p style={{ margin: 0, fontSize: "0.85rem", color: "#475569" }}>
@@ -847,24 +850,24 @@ export default function VolunteerDashboard() {
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem", background: "#ffffff", padding: "1rem", borderRadius: "10px", border: "1px solid #fed7aa" }}>
                   <div>
-                    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#64748b" }}>1. PICKUP POINT (Donor)</div>
-                    <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", marginTop: "2px" }}>
+                    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#4b5b53" }}>1. PICKUP POINT (Donor)</div>
+                    <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#14221b", marginTop: "2px" }}>
                       {donationDetails[primaryActiveMission.donation_id]?.donor?.name || "Registered Food Donor"}
                     </div>
                     {donationDetails[primaryActiveMission.donation_id]?.donor?.phone && (
-                      <a href={`tel:${donationDetails[primaryActiveMission.donation_id]?.donor?.phone}`} style={{ fontSize: "0.8rem", color: "#0284c7", textDecoration: "none", fontWeight: 600 }}>
+                      <a href={`tel:${donationDetails[primaryActiveMission.donation_id]?.donor?.phone}`} style={{ fontSize: "0.8rem", color: "#1d63b8", textDecoration: "none", fontWeight: 600 }}>
                         📞 {donationDetails[primaryActiveMission.donation_id]?.donor?.phone}
                       </a>
                     )}
                   </div>
 
                   <div>
-                    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#64748b" }}>2. DROPOFF POINT (Shelter)</div>
-                    <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", marginTop: "2px" }}>
+                    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#4b5b53" }}>2. DROPOFF POINT (Shelter)</div>
+                    <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#14221b", marginTop: "2px" }}>
                       {primaryActiveMission.ngo?.org_name || primaryActiveMission.ngo?.name || "Local Community Shelter"}
                     </div>
                     {primaryActiveMission.ngo?.phone && (
-                      <a href={`tel:${primaryActiveMission.ngo?.phone}`} style={{ fontSize: "0.8rem", color: "#0284c7", textDecoration: "none", fontWeight: 600 }}>
+                      <a href={`tel:${primaryActiveMission.ngo?.phone}`} style={{ fontSize: "0.8rem", color: "#1d63b8", textDecoration: "none", fontWeight: 600 }}>
                         📞 {primaryActiveMission.ngo?.phone}
                       </a>
                     )}
@@ -875,7 +878,7 @@ export default function VolunteerDashboard() {
                   <button
                     onClick={() => setActiveTab("my_deliveries")}
                     style={{
-                      background: "#d97706",
+                      background: "#c26d1f",
                       color: "#ffffff",
                       border: "none",
                       borderRadius: "8px",
@@ -890,16 +893,16 @@ export default function VolunteerDashboard() {
                 </div>
               </div>
             ) : (
-              <div style={{ textAlign: "center", padding: "2.5rem 1rem", background: "#f8fafc", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
+              <div style={{ textAlign: "center", padding: "2.5rem 1rem", background: "#faf8f4", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
                 <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>🚗</div>
                 <h5 style={{ margin: "0 0 0.25rem", fontSize: "1rem", color: "#334155", fontWeight: 700 }}>No Active Delivery In Progress</h5>
-                <p style={{ margin: "0 0 1rem", fontSize: "0.82rem", color: "#64748b" }}>
+                <p style={{ margin: "0 0 1rem", fontSize: "0.82rem", color: "#4b5b53" }}>
                   Explore the open missions pool to claim a delivery and bring fresh meals to hungry families.
                 </p>
                 <button
                   onClick={() => setActiveTab("available")}
                   style={{
-                    background: "#d97706",
+                    background: "#c26d1f",
                     color: "#ffffff",
                     border: "none",
                     borderRadius: "8px",
@@ -917,32 +920,32 @@ export default function VolunteerDashboard() {
 
           {/* Courier Safety & Thermal Bag Standards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
-            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🧊</div>
-              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#14221b" }}>
                 Temperature Protection
               </h5>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "0.8rem", color: "#4b5b53", lineHeight: 1.5 }}>
                 Carry thermal insulated delivery bags or clean containers to keep cooked meals warm or chilled during travel.
               </p>
             </div>
 
-            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>⚡</div>
-              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#14221b" }}>
                 Direct Route Transit
               </h5>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "0.8rem", color: "#4b5b53", lineHeight: 1.5 }}>
                 Head straight from the donor to the shelter dropoff within 30-45 minutes to guarantee peak nutrition and taste.
               </p>
             </div>
 
-            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>📸</div>
-              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+              <h5 style={{ margin: "0 0 0.35rem", fontSize: "0.95rem", fontWeight: 700, color: "#14221b" }}>
                 Dropoff Photo Verification
               </h5>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "0.8rem", color: "#4b5b53", lineHeight: 1.5 }}>
                 Snap a clear confirmation photo of the food batch handed over at the shelter to complete your mission and earn courier points!
               </p>
             </div>
@@ -959,7 +962,7 @@ export default function VolunteerDashboard() {
               style={{
                 background: "none",
                 border: "none",
-                color: "#d97706",
+                color: "#c26d1f",
                 fontWeight: 700,
                 fontSize: "0.88rem",
                 cursor: "pointer",
@@ -971,14 +974,14 @@ export default function VolunteerDashboard() {
             >
               ← Back to Overview Homepage
             </button>
-            <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Available Surplus Delivery Dispatches</span>
+            <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>Available Surplus Delivery Dispatches</span>
           </div>
 
           {availableClaims.length === 0 ? (
             <div style={styles.empty}>
               <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>🌿</div>
               <h3 style={{ margin: "0 0 0.5rem", color: "#334155" }}>No open delivery requests</h3>
-              <p style={{ color: "#64748b", fontSize: "0.88rem", margin: 0 }}>
+              <p style={{ color: "#4b5b53", fontSize: "0.88rem", margin: 0 }}>
                 When NGOs claim food and request a volunteer courier, available deliveries will appear here in real time!
               </p>
             </div>
@@ -987,21 +990,21 @@ export default function VolunteerDashboard() {
               {availableClaims.map((claim) => {
                 const donation = donationDetails[claim.donation_id];
                 return (
-                  <div key={claim.id} style={{ ...styles.card, borderLeft: "5px solid #d97706" }}>
+                  <div key={claim.id} style={{ ...styles.card, borderLeft: "5px solid #c26d1f" }}>
                     <div style={styles.cardHeader}>
                       <div>
-                        <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>
+                        <strong style={{ fontSize: "1.05rem", color: "#14221b" }}>
                           🍲 {donation ? donation.food_type : `Claim #${claim.id}`}
                         </strong>
                         {donation && (
-                          <span style={{ marginLeft: "8px", fontWeight: 700, color: "#d97706" }}>
+                          <span style={{ marginLeft: "8px", fontWeight: 700, color: "#c26d1f" }}>
                             ({donation.quantity} {donation.unit})
                           </span>
                         )}
                       </div>
                       <span style={{
                         background: "#fef3c7",
-                        color: "#b45309",
+                        color: "#9a5414",
                         padding: "3px 10px",
                         borderRadius: "12px",
                         fontSize: "0.75rem",
@@ -1017,7 +1020,7 @@ export default function VolunteerDashboard() {
                         {donation.donor && (
                           <p style={{ margin: "4px 0" }}>
                             👤 <strong>Pickup from Donor:</strong> {donation.donor.name} •{" "}
-                            <a href={`tel:${donation.donor.phone}`} style={{ color: "#d97706", fontWeight: 700, textDecoration: "none" }}>
+                            <a href={`tel:${donation.donor.phone}`} style={{ color: "#c26d1f", fontWeight: 700, textDecoration: "none" }}>
                               📞 {donation.donor.phone}
                             </a>
                           </p>
@@ -1033,12 +1036,12 @@ export default function VolunteerDashboard() {
                             📍 <strong>Pickup Location:</strong> {donation.pickup_lat.toFixed(4)}, {donation.pickup_lng.toFixed(4)}
                           </span>
                           <a
-                            href={`https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${donation.pickup_lat},${donation.pickup_lng}`}
+                            href={`https://www.google.com/maps/dir/?api=1&origin=${currentLat},${currentLng}&destination=${donation.pickup_lat},${donation.pickup_lng}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             style={{
                               background: "#fef3c7",
-                              color: "#b45309",
+                              color: "#9a5414",
                               border: "1px solid #fde68a",
                               padding: "2px 8px",
                               borderRadius: "6px",
@@ -1068,7 +1071,7 @@ export default function VolunteerDashboard() {
                               <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#92400e" }}>
                                 📸 Packaging Condition
                               </div>
-                              <div style={{ fontSize: "0.74rem", color: "#64748b" }}>
+                              <div style={{ fontSize: "0.74rem", color: "#4b5b53" }}>
                                 Check package size & form before driving
                               </div>
                             </div>
@@ -1082,7 +1085,7 @@ export default function VolunteerDashboard() {
                         onClick={() => handleAcceptDelivery(claim.id)}
                         style={{
                           ...styles.actionBtn,
-                          background: "#059669",
+                          background: "#0d7a5f",
                           fontSize: "0.9rem",
                           padding: "0.65rem 1.5rem",
                         }}
@@ -1135,7 +1138,7 @@ export default function VolunteerDashboard() {
                       {donation.donor && (
                         <p>
                           👤 <strong>Donor:</strong> {donation.donor.name} •{" "}
-                          <a href={`tel:${donation.donor.phone}`} style={{ color: "#d97706", fontWeight: 700, textDecoration: "none" }}>
+                          <a href={`tel:${donation.donor.phone}`} style={{ color: "#c26d1f", fontWeight: 700, textDecoration: "none" }}>
                             📞 {donation.donor.phone}
                           </a>
                         </p>
@@ -1152,12 +1155,12 @@ export default function VolunteerDashboard() {
                           {donation.pickup_lng.toFixed(4)}
                         </span>
                         <a
-                          href={`https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${donation.pickup_lat},${donation.pickup_lng}`}
+                          href={`https://www.google.com/maps/dir/?api=1&origin=${currentLat},${currentLng}&destination=${donation.pickup_lat},${donation.pickup_lng}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{
                             background: "#fef3c7",
-                            color: "#b45309",
+                            color: "#9a5414",
                             border: "1px solid #fde68a",
                             padding: "2px 8px",
                             borderRadius: "6px",
@@ -1173,7 +1176,7 @@ export default function VolunteerDashboard() {
                         ⏰ {t("volunteer.expires")}: {new Date(donation.expiry_time).toLocaleString()}
                       </p>
                       {donation.image_url && (
-                        <div style={{ marginTop: "0.5rem", padding: "0.5rem", background: "#f8fafc", borderRadius: "8px", border: "1px solid #cbd5e1", display: "flex", alignItems: "center", gap: "10px" }}>
+                        <div style={{ marginTop: "0.5rem", padding: "0.5rem", background: "#faf8f4", borderRadius: "8px", border: "1px solid #cbd5e1", display: "flex", alignItems: "center", gap: "10px" }}>
                           <img
                             src={donation.image_url}
                             alt="Packaging condition"
@@ -1190,7 +1193,7 @@ export default function VolunteerDashboard() {
                             <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#334155" }}>
                               📸 Visual Package Reference
                             </div>
-                            <div style={{ fontSize: "0.74rem", color: "#64748b" }}>
+                            <div style={{ fontSize: "0.74rem", color: "#4b5b53" }}>
                               Verify this package when collecting from donor
                             </div>
                           </div>
@@ -1214,7 +1217,7 @@ export default function VolunteerDashboard() {
                       gap: "8px",
                     }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span className="pulse-dot" style={{ background: isSharingLocation ? "#d97706" : "#94a3b8" }} />
+                        <span className="pulse-dot" style={{ background: isSharingLocation ? "#c26d1f" : "#94a3b8" }} />
                         <span style={{ fontSize: "0.82rem", color: "#92400e", fontWeight: 600 }}>
                           {isSharingLocation
                             ? "📡 Live GPS Broadcasting Active (Streaming to NGO)"
@@ -1228,9 +1231,9 @@ export default function VolunteerDashboard() {
                           onClick={handleAutoDetectGps}
                           disabled={detectingGps}
                           style={{
-                            background: isGpsPrecise ? "#059669" : "#ffffff",
-                            border: `1px solid ${isGpsPrecise ? "#059669" : "#d97706"}`,
-                            color: isGpsPrecise ? "#ffffff" : "#b45309",
+                            background: isGpsPrecise ? "#0d7a5f" : "#ffffff",
+                            border: `1px solid ${isGpsPrecise ? "#0d7a5f" : "#c26d1f"}`,
+                            color: isGpsPrecise ? "#ffffff" : "#9a5414",
                             borderRadius: "6px",
                             padding: "4px 10px",
                             fontSize: "0.75rem",
@@ -1247,8 +1250,8 @@ export default function VolunteerDashboard() {
                           onClick={() => setIsSharingLocation(!isSharingLocation)}
                           style={{
                             background: "#ffffff",
-                            border: "1px solid #d97706",
-                            color: "#b45309",
+                            border: "1px solid #c26d1f",
+                            color: "#9a5414",
                             borderRadius: "6px",
                             padding: "4px 10px",
                             fontSize: "0.75rem",
@@ -1261,9 +1264,26 @@ export default function VolunteerDashboard() {
 
                         <button
                           type="button"
+                          onClick={() => setExpandedMapClaimId(expandedMapClaimId === claim.id ? null : claim.id)}
+                          style={{
+                            background: expandedMapClaimId === claim.id ? "#14221b" : "#ffffff",
+                            border: "1px solid #c26d1f",
+                            color: expandedMapClaimId === claim.id ? "#ffffff" : "#9a5414",
+                            borderRadius: "6px",
+                            padding: "4px 10px",
+                            fontSize: "0.75rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          🗺️ {expandedMapClaimId === claim.id ? "Hide Route Map" : "View Route Map"}
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleSimulateMovement(claim)}
                           style={{
-                            background: "#d97706",
+                            background: "#c26d1f",
                             border: "none",
                             color: "#ffffff",
                             borderRadius: "6px",
@@ -1279,12 +1299,32 @@ export default function VolunteerDashboard() {
                     </div>
                   )}
 
+                  {isCurrentActive && expandedMapClaimId === claim.id && donation && (
+                    <div style={{ marginTop: "0.75rem" }}>
+                      <LiveTrackingMap
+                        pickup={{
+                          lat: donation.pickup_lat,
+                          lng: donation.pickup_lng,
+                          label: `${donation.food_type} (${donation.donor?.name || "Donor"})`,
+                        }}
+                        volunteer={{
+                          lat: currentLat,
+                          lng: currentLng,
+                          name: appUser?.name || "You",
+                          phone: appUser?.phone || undefined,
+                        }}
+                        status={claim.status}
+                        height="280px"
+                      />
+                    </div>
+                  )}
+
                     {/* OPTIONAL DELIVERY / PICKUP PHOTO UPLOAD */}
                     {nextAction && (
                       <div style={{
                         margin: "0.75rem 0",
                         padding: "0.6rem 0.85rem",
-                        background: "#f8fafc",
+                        background: "#faf8f4",
                         border: "1px dashed #cbd5e1",
                         borderRadius: "8px",
                       }}>
@@ -1314,7 +1354,7 @@ export default function VolunteerDashboard() {
                               alt="Attached photo"
                               style={{ width: "65px", height: "48px", objectFit: "cover", borderRadius: "6px", border: "1.5px solid #10b981" }}
                             />
-                            <span style={{ fontSize: "0.75rem", color: "#059669", fontWeight: 600 }}>
+                            <span style={{ fontSize: "0.75rem", color: "#0d7a5f", fontWeight: 600 }}>
                               ✓ Photo attached — will be shared with NGO upon confirming below!
                             </span>
                           </div>
@@ -1325,7 +1365,7 @@ export default function VolunteerDashboard() {
                             gap: "6px",
                             cursor: "pointer",
                             fontSize: "0.78rem",
-                            color: "#0284c7",
+                            color: "#1d63b8",
                             fontWeight: 600,
                             padding: "4px 8px",
                             background: "#eff6ff",
@@ -1400,19 +1440,19 @@ const styles = {
   refreshBtn: { padding: "0.5rem 1rem", borderRadius: "6px", border: "1px solid #ddd", background: "white", cursor: "pointer", fontSize: "0.85rem", marginBottom: "1rem" },
   empty: { textAlign: "center" as const, padding: "3rem", color: "#666" },
   list: { display: "flex", flexDirection: "column" as const, gap: "0.75rem" },
-  card: { background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 2px 4px rgba(0,0,0,0.05)" },
+  card: { background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df", boxShadow: "0 2px 4px rgba(0,0,0,0.05)" },
   cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" },
   cardBody: { fontSize: "0.85rem", color: "#475569", lineHeight: 1.6 },
   cardActions: { marginTop: "0.75rem", display: "flex", alignItems: "center", gap: "0.5rem" },
-  actionBtn: { padding: "0.55rem 1.35rem", borderRadius: "8px", border: "none", background: "#d97706", color: "white", fontSize: "0.85rem", fontWeight: 700, cursor: "pointer", boxShadow: "0 2px 4px rgba(217, 119, 6, 0.2)" },
-  done: { color: "#059669", fontWeight: 700, fontSize: "0.9rem" },
+  actionBtn: { padding: "0.55rem 1.35rem", borderRadius: "8px", border: "none", background: "#c26d1f", color: "white", fontSize: "0.85rem", fontWeight: 700, cursor: "pointer", boxShadow: "0 2px 4px rgba(217, 119, 6, 0.2)" },
+  done: { color: "#0d7a5f", fontWeight: 700, fontSize: "0.9rem" },
   statusBadge: (s: string) => ({
     fontSize: "0.75rem",
     fontWeight: 700,
     padding: "3px 10px",
     borderRadius: "12px",
     color: "white",
-    background: statusColors[s] || "#64748b",
+    background: statusColors[s] || "#4b5b53",
     textTransform: "uppercase" as const,
   }),
 };
@@ -1421,7 +1461,7 @@ const statsCardStyle: React.CSSProperties = {
   background: "#ffffff",
   borderRadius: "14px",
   padding: "1.25rem",
-  border: "1px solid #e2e8f0",
+  border: "1px solid #e7e5df",
   boxShadow: "0 2px 4px rgba(0,0,0,0.03)",
   textAlign: "center",
 };

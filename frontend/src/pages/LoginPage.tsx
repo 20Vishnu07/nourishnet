@@ -1,38 +1,68 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useAuth, type UserRole } from "../contexts/AuthContext";
+import { useAuth, isTokenValidLocally, type UserRole } from "../contexts/AuthContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
-import { colors, shadows } from "../styles/theme";
+import { colors, shadows, fonts } from "../styles/theme";
 import { apiFetch, warmUpBackend } from "../config/api";
 
 type AuthMode = "signin" | "signup" | "forgot";
 
+const ROLE_ACCENTS: Record<
+  UserRole,
+  { main: string; hover: string; light: string; border: string; text: string }
+> = {
+  donor: {
+    main: colors.donorAccent,
+    hover: colors.primaryHover,
+    light: colors.donorLight,
+    border: colors.donorBorder,
+    text: colors.primaryDark,
+  },
+  ngo: {
+    main: colors.ngoAccent,
+    hover: colors.ngoHover,
+    light: colors.ngoLight,
+    border: colors.ngoBorder,
+    text: colors.ngoHover,
+  },
+  volunteer: {
+    main: colors.volunteerAccent,
+    hover: colors.accentHover,
+    light: colors.volunteerLight,
+    border: colors.volunteerBorder,
+    text: colors.accentHover,
+  },
+};
+
 export default function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
+    appUser,
+    token,
     login,
     register,
+    logout,
     error,
     clearError,
     isLoading,
     savedAccounts,
     removeSavedAccount,
-    authAvailable,
-    authUnavailableMessage,
   } = useAuth();
 
-  const initialRole = (searchParams.get("role") as UserRole) || "donor";
-  const rawMode = searchParams.get("mode") as AuthMode;
-  const initialMode = ["signin", "signup", "forgot"].includes(rawMode) ? rawMode : "signin";
+  const parseRoleParam = (val: string | null): UserRole =>
+    val === "ngo" || val === "volunteer" || val === "donor" ? val : "donor";
 
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const parseModeParam = (val: string | null): AuthMode =>
+    val === "signup" || val === "forgot" || val === "signin" ? val : "signin";
+
+  const [mode, setMode] = useState<AuthMode>(() => parseModeParam(searchParams.get("mode")));
+  const [role, setRole] = useState<UserRole>(() => parseRoleParam(searchParams.get("role")));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<UserRole>(["donor", "ngo", "volunteer"].includes(initialRole) ? initialRole : "donor");
   const [phone, setPhone] = useState("");
   const [orgName, setOrgName] = useState("");
   const [address, setAddress] = useState("");
@@ -53,26 +83,47 @@ export default function LoginPage() {
   const [isRegistering, setIsRegistering] = useState(false);
 
   const displayError = localError || error;
+  const roleAccent = ROLE_ACCENTS[role];
+
+  const hasActiveRealSession = Boolean(appUser && token && isTokenValidLocally(token));
+
+  // Sync state with URL query params when navigating between /login?role=...&mode=...
+  useEffect(() => {
+    const paramRole = searchParams.get("role");
+    const paramMode = searchParams.get("mode");
+    if (paramRole === "donor" || paramRole === "ngo" || paramRole === "volunteer") {
+      setRole(paramRole);
+    }
+    if (paramMode === "signin" || paramMode === "signup" || paramMode === "forgot") {
+      setMode(paramMode);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     warmUpBackend();
   }, []);
 
+  const updateRouteParams = (nextRole: UserRole, nextMode: AuthMode) => {
+    setRole(nextRole);
+    setMode(nextMode);
+    setSearchParams({ mode: nextMode, role: nextRole }, { replace: true });
+  };
+
+  const roleTitles = {
+    donor: { title: "Food Donor", icon: "🍲", desc: "Donate surplus meals to local communities" },
+    ngo: { title: "NGO & Shelter", icon: "🏢", desc: "Claim food donations & dispatch volunteer couriers" },
+    volunteer: { title: "Volunteer Courier", icon: "🚗", desc: "Deliver food with step-by-step live tracking" },
+  };
+
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
-    if (!authAvailable) {
-      setLocalError(authUnavailableMessage);
-      return;
-    }
-
     setLocalError(null);
     setLocalSuccess(null);
     clearError();
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !password) {
-      const err = "⚠️ Please enter both your email ID and password.";
-      setLocalError(err);
+      setLocalError("⚠️ Please enter both your email ID and password.");
       return;
     }
 
@@ -80,16 +131,20 @@ export default function LoginPage() {
 
     try {
       await login(cleanEmail, password, role);
-      navigate("/dashboard", { replace: true });
+      navigate(`/${role}`, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sign in failed";
       const lower = msg.toLowerCase();
 
       let errMsg = `⚠️ ${msg}`;
-      // DO NOT return to home page or change tab! Keep user on sign-in and show clear message
       if (lower.includes("role mismatch") || lower.includes("registered as") || lower.includes("403")) {
         errMsg = `🚫 ${msg}`;
-      } else if (lower.includes("incorrect password") || lower.includes("wrong password") || lower.includes("unauthorized") || lower.includes("401")) {
+      } else if (
+        lower.includes("incorrect password") ||
+        lower.includes("wrong password") ||
+        lower.includes("unauthorized") ||
+        lower.includes("401")
+      ) {
         errMsg = `⚠️ Wrong password entered for ${currentRoleTitle}. Please check your password and try again.`;
       } else if (lower.includes("no account") || lower.includes("not found") || lower.includes("404")) {
         errMsg = `⚠️ Wrong email ID. No account found with "${cleanEmail}". Please check your email ID or sign up.`;
@@ -101,53 +156,50 @@ export default function LoginPage() {
 
   const handleSignUp = async (e: FormEvent) => {
     e.preventDefault();
-    if (!authAvailable) {
-      setLocalError(authUnavailableMessage);
-      return;
-    }
-
     setLocalError(null);
+    setLocalSuccess(null);
     clearError();
 
     if (!name.trim()) {
-      const err = "⚠️ Please enter your name.";
-      setLocalError(err);
+      setLocalError("⚠️ Please enter your name.");
       return;
     }
     if (!email.trim() || !email.includes("@")) {
-      const err = "⚠️ Please enter a valid email address.";
-      setLocalError(err);
+      setLocalError("⚠️ Please enter a valid email address.");
       return;
     }
     if (!password || password.length < 6) {
-      const err = "⚠️ Password must be at least 6 characters.";
-      setLocalError(err);
+      setLocalError("⚠️ Password must be at least 6 characters.");
+      return;
+    }
+    if (role === "ngo" && !orgName.trim()) {
+      setLocalError("⚠️ Please enter your Organization / NGO name.");
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
     setIsRegistering(true);
     try {
-      await register({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        password,
-        role,
-        phone: phone.trim() || undefined,
-        org_name: orgName.trim() || undefined,
-        address: address.trim() || undefined,
-        language_pref: i18n.language || "en",
-      }, true);
-
-      if (role === "donor" || role === "ngo") {
-        setSignupSuccessData({
-          role: role,
-          email: email.trim().toLowerCase(),
+      await register(
+        {
           name: name.trim(),
-        });
-      } else {
-        sessionStorage.setItem("account_created", "true");
-        navigate("/dashboard", { replace: true });
-      }
+          email: cleanEmail,
+          password,
+          role,
+          phone: phone.trim() || undefined,
+          org_name: orgName.trim() || undefined,
+          address: address.trim() || undefined,
+          language_pref: i18n.language || "en",
+        },
+        false
+      );
+
+      setSignupSuccessData({
+        role,
+        email: cleanEmail,
+        name: name.trim(),
+      });
+      setPassword("");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Registration failed";
       let errMsg = msg;
@@ -166,19 +218,13 @@ export default function LoginPage() {
   // Forgot Password Step 1: Request verification code
   const handleRequestResetCode = async (e: FormEvent) => {
     e.preventDefault();
-    if (!authAvailable) {
-      setLocalError(authUnavailableMessage);
-      return;
-    }
-
     setLocalError(null);
     setLocalSuccess(null);
     clearError();
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes("@")) {
-      const err = "⚠️ Please enter a valid registered email address.";
-      setLocalError(err);
+      setLocalError("⚠️ Please enter a valid registered email address.");
       return;
     }
 
@@ -196,11 +242,9 @@ export default function LoginPage() {
       if (res.reset_code) {
         setResetCode(res.reset_code);
       }
-      const successMsg = `✅ Verification code generated for ${cleanEmail}!`;
-      setLocalSuccess(successMsg);
+      setLocalSuccess(`✅ Verification code generated for ${cleanEmail}!`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to generate reset code.";
-      setLocalError(msg);
+      setLocalError(err instanceof Error ? err.message : "Failed to generate reset code.");
     } finally {
       setIsResetSubmitting(false);
     }
@@ -209,31 +253,23 @@ export default function LoginPage() {
   // Forgot Password Step 2: Confirm new password
   const handleConfirmResetPassword = async (e: FormEvent) => {
     e.preventDefault();
-    if (!authAvailable) {
-      setLocalError(authUnavailableMessage);
-      return;
-    }
-
     setLocalError(null);
     setLocalSuccess(null);
     clearError();
 
     const targetEmail = recoveryEmail.trim().toLowerCase();
     if (!targetEmail) {
-      const err = "⚠️ No active recovery request found. Please request a new verification code.";
-      setLocalError(err);
+      setLocalError("⚠️ No active recovery request found. Please request a new verification code.");
       setResetStep(1);
       return;
     }
 
     if (!resetCode.trim()) {
-      const err = "⚠️ Please enter the 6-digit verification code.";
-      setLocalError(err);
+      setLocalError("⚠️ Please enter the 6-digit verification code.");
       return;
     }
     if (!newPassword || newPassword.length < 6) {
-      const err = "⚠️ New password must be at least 6 characters long.";
-      setLocalError(err);
+      setLocalError("⚠️ New password must be at least 6 characters long.");
       return;
     }
 
@@ -248,9 +284,8 @@ export default function LoginPage() {
         },
       });
 
-      const successMsg = "🎉 Password reset successfully! Please sign in with your new password.";
-      setLocalSuccess(successMsg);
-      setMode("signin");
+      setLocalSuccess("🎉 Password reset successfully! Please sign in with your new password.");
+      updateRouteParams(role, "signin");
       setEmail(targetEmail);
       setPassword("");
       setResetStep(1);
@@ -258,67 +293,144 @@ export default function LoginPage() {
       setResetCode("");
       setNewPassword("");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Password reset failed.";
-      setLocalError(msg);
+      setLocalError(err instanceof Error ? err.message : "Password reset failed.");
     } finally {
       setIsResetSubmitting(false);
     }
-  };
-
-  const roleTitles = {
-    donor: { title: "Food Donor", icon: "🍲", desc: "Donate surplus meals to local communities" },
-    ngo: { title: "NGO & Shelter", icon: "🏢", desc: "Claim food donations & dispatch volunteer couriers" },
-    volunteer: { title: "Volunteer Courier", icon: "🚗", desc: "Deliver food with step-by-step live tracking" },
   };
 
   return (
     <div style={styles.container}>
       <div style={styles.card} className="modal-card-responsive">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-          <Link to="/" style={{ textDecoration: "none", color: colors.primary, fontSize: "0.85rem", fontWeight: 700 }}>
-            ← Home
+          <Link
+            to="/"
+            style={{
+              textDecoration: "none",
+              color: colors.primary,
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "4px",
+            }}
+          >
+            ← Back to Home
           </Link>
           <LanguageSwitcher />
         </div>
 
+        {/* Optional Banner when an active session is already signed in */}
+        {hasActiveRealSession && appUser && (
+          <div
+            style={{
+              background: ROLE_ACCENTS[appUser.role]?.light || colors.primaryLight,
+              border: `1px solid ${ROLE_ACCENTS[appUser.role]?.border || colors.primaryBorder}`,
+              borderRadius: "10px",
+              padding: "10px 12px",
+              marginBottom: "1rem",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              fontSize: "0.8rem",
+            }}
+          >
+            <span style={{ color: colors.textDark }}>
+              Signed in as <strong>{appUser.name}</strong> ({roleTitles[appUser.role]?.title || appUser.role})
+            </span>
+            <div style={{ display: "flex", gap: "6px" }}>
+              <button
+                type="button"
+                onClick={() => navigate(`/${appUser.role}`)}
+                style={{
+                  background: ROLE_ACCENTS[appUser.role]?.main || colors.primary,
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "6px",
+                  padding: "4px 10px",
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Open Portal →
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                style={{
+                  background: "#ffffff",
+                  color: colors.textMuted,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: "6px",
+                  padding: "4px 8px",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        )}
+
         <div style={{ textAlign: "center", marginBottom: "1.25rem" }}>
-          <div style={{ fontSize: "2.5rem", marginBottom: "4px" }}>🌱</div>
+          <div style={{ fontSize: "2.4rem", marginBottom: "4px" }}>🌱</div>
           <h1 style={styles.title}>{t("common.appName")}</h1>
           <p style={styles.subtitle}>{t("common.subtitle")}</p>
         </div>
 
-        {/* ROLE SELECTION TABS (Visible for both Sign In and Sign Up) */}
-        <div style={{ marginBottom: "1.25rem" }}>
+        {/* ROLE SELECTION TABS */}
+        <div style={{ marginBottom: "1.15rem" }}>
           <label style={{ ...styles.label, display: "block", marginBottom: "6px" }}>
-            Select Your Role:
+            Select Your Portal Role:
           </label>
           <div style={styles.roleGroup}>
-            {(["donor", "ngo", "volunteer"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRole(r)}
-                style={{
-                  ...styles.roleBtn,
-                  ...(role === r ? styles.roleBtnActive : {}),
-                }}
-              >
-                {r === "donor" && `🍲 ${t("auth.donorRole")}`}
-                {r === "ngo" && `🏢 ${t("auth.ngoRole")}`}
-                {r === "volunteer" && `🚗 ${t("auth.volunteerRole")}`}
-              </button>
-            ))}
+            {(["donor", "ngo", "volunteer"] as const).map((r) => {
+              const active = role === r;
+              const acc = ROLE_ACCENTS[r];
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => {
+                    updateRouteParams(r, mode);
+                    setLocalError(null);
+                    clearError();
+                  }}
+                  style={{
+                    ...styles.roleBtn,
+                    ...(active
+                      ? {
+                          borderColor: acc.main,
+                          backgroundColor: acc.light,
+                          color: acc.text,
+                        }
+                      : {}),
+                  }}
+                >
+                  {r === "donor" && `🍲 ${t("auth.donorRole")}`}
+                  {r === "ngo" && `🏢 ${t("auth.ngoRole")}`}
+                  {r === "volunteer" && `🚗 ${t("auth.volunteerRole")}`}
+                </button>
+              );
+            })}
           </div>
-          <div style={{
-            marginTop: "6px",
-            fontSize: "0.76rem",
-            color: colors.textMuted,
-            textAlign: "center",
-            background: "#f8fafc",
-            padding: "4px 8px",
-            borderRadius: "6px",
-            border: "1px solid #e2e8f0",
-          }}>
+          <div
+            style={{
+              marginTop: "6px",
+              fontSize: "0.77rem",
+              color: colors.textMuted,
+              textAlign: "center",
+              background: colors.surfaceSubtle,
+              padding: "5px 8px",
+              borderRadius: "8px",
+              border: `1px solid ${colors.border}`,
+            }}
+          >
             {roleTitles[role].icon} <strong>{roleTitles[role].title}</strong>: {roleTitles[role].desc}
           </div>
         </div>
@@ -327,103 +439,115 @@ export default function LoginPage() {
         <div style={styles.modeTabs}>
           <button
             type="button"
-            onClick={() => { setMode("signin"); setLocalError(null); clearError(); }}
+            onClick={() => {
+              updateRouteParams(role, "signin");
+              setLocalError(null);
+              clearError();
+            }}
             style={{
               ...styles.modeTab,
-              ...(mode === "signin" ? styles.modeTabActive : {}),
+              ...(mode === "signin" ? { ...styles.modeTabActive, color: roleAccent.main } : {}),
             }}
           >
             {t("auth.signIn")}
           </button>
           <button
             type="button"
-            onClick={() => { setMode("signup"); setLocalError(null); clearError(); }}
+            onClick={() => {
+              updateRouteParams(role, "signup");
+              setLocalError(null);
+              clearError();
+            }}
             style={{
               ...styles.modeTab,
-              ...(mode === "signup" ? styles.modeTabActive : {}),
+              ...(mode === "signup" ? { ...styles.modeTabActive, color: roleAccent.main } : {}),
             }}
           >
             {t("auth.signUp")}
           </button>
         </div>
 
-        {!authAvailable && (
-          <div
-            role="alert"
-            style={{
-              ...styles.error,
-              marginTop: "1rem",
-              color: "#92400e",
-              backgroundColor: "#fffbeb",
-              borderColor: "#fcd34d",
-            }}
-          >
-            <span>{authUnavailableMessage}</span>
-          </div>
-        )}
-
         {displayError && (
           <div style={styles.error}>
-            <span>{displayError.startsWith("⚠️") || displayError.startsWith("🚫") ? displayError : `⚠️ ${displayError}`}</span>
-            <button onClick={() => { setLocalError(null); clearError(); }} style={styles.dismissBtn}>
+            <span>
+              {displayError.startsWith("⚠️") || displayError.startsWith("🚫")
+                ? displayError
+                : `⚠️ ${displayError}`}
+            </span>
+            <button
+              onClick={() => {
+                setLocalError(null);
+                clearError();
+              }}
+              style={styles.dismissBtn}
+            >
               ✕
             </button>
           </div>
         )}
 
         {localSuccess && (
-          <div style={{
-            background: "#ecfdf5",
-            border: "1px solid #a7f3d0",
-            borderRadius: "8px",
-            padding: "0.75rem 1rem",
-            color: "#065f46",
-            fontSize: "0.85rem",
-            fontWeight: 600,
-            marginBottom: "1rem",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}>
+          <div
+            style={{
+              background: colors.primaryLight,
+              border: `1px solid ${colors.primaryBorder}`,
+              borderRadius: "8px",
+              padding: "0.75rem 1rem",
+              color: colors.primaryDark,
+              fontSize: "0.85rem",
+              fontWeight: 600,
+              marginBottom: "1rem",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
             <span>{localSuccess}</span>
-            <button onClick={() => setLocalSuccess(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "#065f46", fontSize: "0.9rem" }}>
+            <button
+              onClick={() => setLocalSuccess(null)}
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: colors.primaryDark,
+                fontSize: "0.9rem",
+              }}
+            >
               ✕
             </button>
           </div>
         )}
 
-        <fieldset
-          disabled={!authAvailable}
-          style={{ border: 0, margin: 0, minWidth: 0, padding: 0, width: "100%" }}
-        >
         {/* SIGN IN FORM */}
         {mode === "signin" && (
           <form onSubmit={handleSignIn} style={styles.form}>
-            <div style={{
-              background: "#f0fdf4",
-              border: "1px solid #bbf7d0",
-              borderRadius: "8px",
-              padding: "6px 10px",
-              fontSize: "0.8rem",
-              color: "#15803d",
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}>
+            <div
+              style={{
+                background: roleAccent.light,
+                border: `1px solid ${roleAccent.border}`,
+                borderRadius: "8px",
+                padding: "7px 10px",
+                fontSize: "0.8rem",
+                color: roleAccent.text,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
               <span>{roleTitles[role].icon}</span>
-              <span>Signing in as: <strong>{roleTitles[role].title}</strong></span>
+              <span>
+                Signing in as: <strong>{roleTitles[role].title}</strong>
+              </span>
             </div>
 
             {savedAccounts && savedAccounts.length > 0 && (
               <div style={{ marginTop: "0.25rem", marginBottom: "0.25rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                  <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "#334155" }}>
+                  <span style={{ fontSize: "0.76rem", fontWeight: 700, color: colors.textDark }}>
                     💾 Saved Accounts on this Device:
                   </span>
-                  <span style={{ fontSize: "0.68rem", color: "#64748b" }}>
-                    (Click to autofill)
-                  </span>
+                  <span style={{ fontSize: "0.68rem", color: colors.textMuted }}>(Click to autofill)</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   {savedAccounts.slice(0, 3).map((acc) => (
@@ -431,15 +555,24 @@ export default function LoginPage() {
                       key={acc.email}
                       onClick={() => {
                         setEmail(acc.email);
-                        setRole(acc.role);
-                        setLocalSuccess(`Loaded account for ${acc.name} (${roleTitles[acc.role]?.title || acc.role})`);
+                        updateRouteParams(acc.role, "signin");
+                        setLocalSuccess(
+                          `Loaded account for ${acc.name} (${roleTitles[acc.role]?.title || acc.role})`
+                        );
                       }}
                       style={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        background: email.toLowerCase() === acc.email.toLowerCase() ? "#ecfdf5" : "#f8fafc",
-                        border: `1px solid ${email.toLowerCase() === acc.email.toLowerCase() ? "#10b981" : "#e2e8f0"}`,
+                        background:
+                          email.toLowerCase() === acc.email.toLowerCase()
+                            ? colors.primaryLight
+                            : colors.surfaceSubtle,
+                        border: `1px solid ${
+                          email.toLowerCase() === acc.email.toLowerCase()
+                            ? colors.primary
+                            : colors.border
+                        }`,
                         borderRadius: "8px",
                         padding: "6px 10px",
                         cursor: "pointer",
@@ -450,8 +583,10 @@ export default function LoginPage() {
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0, overflow: "hidden" }}>
                         <span>{roleTitles[acc.role]?.icon || "👤"}</span>
                         <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          <strong style={{ color: "#0f172a" }}>{acc.name}</strong>
-                          <span style={{ color: "#64748b", marginLeft: "6px", fontSize: "0.75rem" }}>{acc.email}</span>
+                          <strong style={{ color: colors.textDark }}>{acc.name}</strong>
+                          <span style={{ color: colors.textMuted, marginLeft: "6px", fontSize: "0.75rem" }}>
+                            {acc.email}
+                          </span>
                         </div>
                       </div>
                       <button
@@ -464,7 +599,7 @@ export default function LoginPage() {
                         style={{
                           background: "none",
                           border: "none",
-                          color: "#94a3b8",
+                          color: colors.textLight,
                           cursor: "pointer",
                           fontSize: "0.75rem",
                           padding: "2px 6px",
@@ -495,7 +630,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setMode("forgot");
+                  updateRouteParams(role, "forgot");
                   setLocalError(null);
                   setLocalSuccess(null);
                   setResetStep(1);
@@ -503,7 +638,7 @@ export default function LoginPage() {
                 style={{
                   background: "none",
                   border: "none",
-                  color: colors.primary,
+                  color: roleAccent.main,
                   fontSize: "0.8rem",
                   fontWeight: 700,
                   cursor: "pointer",
@@ -523,14 +658,21 @@ export default function LoginPage() {
               required
             />
 
-            <button type="submit" style={styles.button} disabled={isLoading}>
+            <button
+              type="submit"
+              style={{ ...styles.button, backgroundColor: roleAccent.main }}
+              disabled={isLoading}
+            >
               {isLoading ? t("auth.signingIn") : `Sign In as ${roleTitles[role].title}`}
             </button>
 
             <button
               type="button"
-              onClick={() => { setMode("signup"); setLocalError(null); }}
-              style={styles.linkBtn}
+              onClick={() => {
+                updateRouteParams(role, "signup");
+                setLocalError(null);
+              }}
+              style={{ ...styles.linkBtn, color: roleAccent.text }}
             >
               Need an account? Sign up as {roleTitles[role].title}
             </button>
@@ -540,20 +682,24 @@ export default function LoginPage() {
         {/* FORGOT PASSWORD FORM */}
         {mode === "forgot" && (
           <div style={styles.form}>
-            <div style={{
-              background: "#fef3c7",
-              border: "1px solid #fde68a",
-              borderRadius: "8px",
-              padding: "8px 12px",
-              fontSize: "0.82rem",
-              color: "#92400e",
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}>
+            <div
+              style={{
+                background: colors.volunteerLight,
+                border: `1px solid ${colors.volunteerBorder}`,
+                borderRadius: "8px",
+                padding: "8px 12px",
+                fontSize: "0.82rem",
+                color: colors.accentHover,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
               <span>🔑</span>
-              <span>Reset Password for: <strong>{roleTitles[role].title}</strong></span>
+              <span>
+                Reset Password for: <strong>{roleTitles[role].title}</strong>
+              </span>
             </div>
 
             {resetStep === 1 ? (
@@ -575,7 +721,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  style={styles.button}
+                  style={{ ...styles.button, backgroundColor: roleAccent.main }}
                   disabled={isResetSubmitting}
                 >
                   {isResetSubmitting ? "Generating Code..." : "Get Reset Code →"}
@@ -583,16 +729,18 @@ export default function LoginPage() {
               </form>
             ) : (
               <form onSubmit={handleConfirmResetPassword} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                <div style={{
-                  backgroundColor: "#f0fdf4",
-                  border: "1px solid #bbf7d0",
-                  borderRadius: "8px",
-                  padding: "8px",
-                  fontSize: "0.82rem",
-                  color: "#166534",
-                  textAlign: "center",
-                  fontWeight: 600,
-                }}>
+                <div
+                  style={{
+                    backgroundColor: colors.primaryLight,
+                    border: `1px solid ${colors.primaryBorder}`,
+                    borderRadius: "8px",
+                    padding: "8px",
+                    fontSize: "0.82rem",
+                    color: colors.primaryDark,
+                    textAlign: "center",
+                    fontWeight: 600,
+                  }}
+                >
                   Verification code generated for <strong>{recoveryEmail || email}</strong>!
                 </div>
 
@@ -627,10 +775,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  style={{
-                    ...styles.button,
-                    backgroundColor: "#16a34a",
-                  }}
+                  style={{ ...styles.button, backgroundColor: colors.primary }}
                   disabled={isResetSubmitting}
                 >
                   {isResetSubmitting ? "Updating Password..." : "Set New Password & Sign In →"}
@@ -656,12 +801,12 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => {
-                setMode("signin");
+                updateRouteParams(role, "signin");
                 setLocalError(null);
                 setLocalSuccess(null);
                 setResetStep(1);
               }}
-              style={styles.linkBtn}
+              style={{ ...styles.linkBtn, color: roleAccent.text }}
             >
               ← Back to Sign In
             </button>
@@ -671,20 +816,24 @@ export default function LoginPage() {
         {/* SIGN UP FORM */}
         {mode === "signup" && (
           <form onSubmit={handleSignUp} style={styles.form}>
-            <div style={{
-              background: "#eff6ff",
-              border: "1px solid #bfdbfe",
-              borderRadius: "8px",
-              padding: "6px 10px",
-              fontSize: "0.8rem",
-              color: "#1d4ed8",
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}>
+            <div
+              style={{
+                background: roleAccent.light,
+                border: `1px solid ${roleAccent.border}`,
+                borderRadius: "8px",
+                padding: "7px 10px",
+                fontSize: "0.8rem",
+                color: roleAccent.text,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
               <span>{roleTitles[role].icon}</span>
-              <span>Creating account as: <strong>{roleTitles[role].title}</strong></span>
+              <span>
+                Creating account as: <strong>{roleTitles[role].title}</strong>
+              </span>
             </div>
 
             <label style={styles.label}>
@@ -696,6 +845,7 @@ export default function LoginPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               style={styles.input}
+              required
             />
 
             <label style={styles.label}>{t("auth.emailLabel")}</label>
@@ -705,7 +855,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               style={styles.input}
-              disabled={isLoading}
+              disabled={isLoading || isRegistering}
               required
             />
 
@@ -716,20 +866,23 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               style={styles.input}
-              disabled={isLoading}
+              disabled={isLoading || isRegistering}
               required
             />
 
             {(role === "ngo" || role === "donor") && (
               <>
-                <label style={styles.label}>{t("auth.orgLabel")}</label>
+                <label style={styles.label}>
+                  {role === "ngo" ? "Organization / NGO Name *" : t("auth.orgLabel")}
+                </label>
                 <input
                   type="text"
-                  placeholder={t("auth.orgPlaceholder")}
+                  placeholder={role === "ngo" ? "e.g. Care & Share Shelter" : t("auth.orgPlaceholder")}
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
                   style={styles.input}
-                  disabled={isLoading}
+                  disabled={isLoading || isRegistering}
+                  required={role === "ngo"}
                 />
               </>
             )}
@@ -743,7 +896,7 @@ export default function LoginPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   style={styles.input}
-                  disabled={isLoading}
+                  disabled={isLoading || isRegistering}
                 />
               </div>
               <div>
@@ -754,7 +907,7 @@ export default function LoginPage() {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   style={styles.input}
-                  disabled={isLoading}
+                  disabled={isLoading || isRegistering}
                 />
               </div>
             </div>
@@ -763,7 +916,8 @@ export default function LoginPage() {
               type="submit"
               style={{
                 ...styles.button,
-                opacity: (isLoading || isRegistering) ? 0.8 : 1,
+                backgroundColor: roleAccent.main,
+                opacity: isLoading || isRegistering ? 0.8 : 1,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -791,31 +945,18 @@ export default function LoginPage() {
               </span>
             </button>
 
-            {isLoading && (
-              <p
-                style={{
-                  margin: "4px 0 0",
-                  fontSize: "0.78rem",
-                  color: colors.primaryDark,
-                  textAlign: "center",
-                  fontWeight: 600,
-                }}
-              >
-                ⚡ Securing your account & connecting to cloud server...
-              </p>
-            )}
-
             <button
               type="button"
-              onClick={() => { setMode("signin"); setLocalError(null); }}
-              style={styles.linkBtn}
+              onClick={() => {
+                updateRouteParams(role, "signin");
+                setLocalError(null);
+              }}
+              style={{ ...styles.linkBtn, color: roleAccent.text }}
             >
               {t("auth.haveAccount")}
             </button>
           </form>
         )}
-        </fieldset>
-
       </div>
 
       {/* CELEBRATION / ACCOUNT CREATED SUCCESS POPUP MODAL */}
@@ -824,7 +965,7 @@ export default function LoginPage() {
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.75)",
+            backgroundColor: "rgba(20, 34, 27, 0.72)",
             backdropFilter: "blur(8px)",
             display: "flex",
             alignItems: "center",
@@ -846,9 +987,9 @@ export default function LoginPage() {
               maxWidth: "460px",
               width: "100%",
               textAlign: "center",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+              boxShadow: shadows.xl,
               position: "relative",
-              border: "2px solid #86efac",
+              border: `2px solid ${colors.primaryBorder}`,
             }}
           >
             <button
@@ -857,14 +998,14 @@ export default function LoginPage() {
                 position: "absolute",
                 top: "16px",
                 right: "16px",
-                background: "#f1f5f9",
+                background: colors.surfaceMuted,
                 border: "none",
                 borderRadius: "50%",
                 width: "34px",
                 height: "34px",
                 cursor: "pointer",
                 fontSize: "1.1rem",
-                color: "#64748b",
+                color: colors.textMuted,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -875,79 +1016,57 @@ export default function LoginPage() {
               ✕
             </button>
 
-            {/* Glowing Success Badge */}
             <div
               style={{
                 width: "80px",
                 height: "80px",
                 borderRadius: "50%",
-                backgroundColor: "#dcfce7",
-                color: "#16a34a",
+                backgroundColor: colors.primaryLight,
+                color: colors.primary,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 fontSize: "2.75rem",
                 margin: "0 auto 1.25rem",
-                boxShadow: "0 0 0 10px #f0fdf4",
+                boxShadow: `0 0 0 10px ${colors.surfaceSubtle}`,
               }}
             >
               🎉
             </div>
 
-            {/* Title */}
             <h2
               style={{
                 fontSize: "1.55rem",
                 fontWeight: 800,
-                color: "#0f172a",
+                fontFamily: fonts.display,
+                color: colors.textDark,
                 margin: "0 0 0.5rem",
               }}
             >
               Account Successfully Created!
             </h2>
 
-            <p
-              style={{
-                fontSize: "0.95rem",
-                color: "#475569",
-                lineHeight: 1.5,
-                margin: "0 0 1.25rem",
-              }}
-            >
-              Welcome to NourishNet, <strong>{signupSuccessData.name}</strong>! Your account has been registered successfully.
+            <p style={{ fontSize: "0.95rem", color: colors.textMuted, lineHeight: 1.5, margin: "0 0 1.25rem" }}>
+              Welcome to NourishNet, <strong>{signupSuccessData.name}</strong>! Your account has been registered. Please sign in to open your portal.
             </p>
 
-            {/* Account Details Box */}
             <div
               style={{
-                backgroundColor: "#f8fafc",
-                border: "1px solid #e2e8f0",
+                backgroundColor: colors.surfaceSubtle,
+                border: `1px solid ${colors.border}`,
                 borderRadius: "14px",
                 padding: "1rem",
                 marginBottom: "1.5rem",
                 textAlign: "left",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "0.5rem",
-                  fontSize: "0.85rem",
-                }}
-              >
-                <span style={{ color: "#64748b" }}>Registered Role:</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem", fontSize: "0.85rem" }}>
+                <span style={{ color: colors.textMuted }}>Registered Role:</span>
                 <span
                   style={{
                     fontWeight: 700,
-                    color:
-                      signupSuccessData.role === "donor"
-                        ? colors.primary
-                        : signupSuccessData.role === "ngo"
-                        ? colors.ngoAccent
-                        : colors.accentHover,
-                    backgroundColor: "#f1f5f9",
+                    color: ROLE_ACCENTS[signupSuccessData.role]?.main || colors.primary,
+                    backgroundColor: ROLE_ACCENTS[signupSuccessData.role]?.light || colors.primaryLight,
                     padding: "2px 8px",
                     borderRadius: "6px",
                   }}
@@ -957,51 +1076,36 @@ export default function LoginPage() {
                   {signupSuccessData.role === "volunteer" && "🚗 Volunteer Courier"}
                 </span>
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginBottom: "0.5rem",
-                  fontSize: "0.85rem",
-                }}
-              >
-                <span style={{ color: "#64748b" }}>Email ID:</span>
-                <span style={{ fontWeight: 600, color: "#0f172a" }}>
-                  {signupSuccessData.email}
-                </span>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.85rem" }}>
+                <span style={{ color: colors.textMuted }}>Email ID:</span>
+                <span style={{ fontWeight: 600, color: colors.textDark }}>{signupSuccessData.email}</span>
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "0.85rem",
-                }}
-              >
-                <span style={{ color: "#64748b" }}>Status:</span>
-                <span style={{ fontWeight: 700, color: "#16a34a" }}>
-                  ● Ready to Sign In
-                </span>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
+                <span style={{ color: colors.textMuted }}>Status:</span>
+                <span style={{ fontWeight: 700, color: colors.primary }}>● Ready to Sign In</span>
               </div>
             </div>
 
-            {/* Proceed to Sign In button */}
             <button
               onClick={() => {
+                const targetEmail = signupSuccessData.email;
+                const targetRole = signupSuccessData.role;
                 setSignupSuccessData(null);
-                setMode("signin");
+                setEmail(targetEmail);
+                updateRouteParams(targetRole, "signin");
+                setLocalSuccess("Account created! Enter your password to sign in.");
               }}
               style={{
                 width: "100%",
                 padding: "0.9rem",
                 borderRadius: "12px",
                 border: "none",
-                backgroundColor: colors.primary,
+                backgroundColor: ROLE_ACCENTS[signupSuccessData.role]?.main || colors.primary,
                 color: "#ffffff",
                 fontSize: "1rem",
                 fontWeight: 700,
                 cursor: "pointer",
                 boxShadow: shadows.md,
-                transition: "all 0.2s",
               }}
             >
               👉 Proceed to Sign In →
@@ -1019,34 +1123,35 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#f8fafc",
+    backgroundColor: colors.surfaceSubtle,
     padding: "1rem",
-    fontFamily: "var(--font-main, system-ui, sans-serif)",
+    fontFamily: fonts.body,
   },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: "16px",
+    borderRadius: "18px",
     boxShadow: shadows.lg,
     padding: "clamp(1.15rem, 3.5vw, 2rem)",
     width: "100%",
-    maxWidth: "460px",
+    maxWidth: "470px",
     border: `1px solid ${colors.border}`,
     boxSizing: "border-box",
   },
   title: {
-    fontSize: "1.5rem",
+    fontSize: "1.6rem",
     fontWeight: 800,
-    color: colors.primaryDark,
+    fontFamily: fonts.display,
+    color: colors.primary,
     margin: "0 0 0.25rem 0",
   },
   subtitle: {
-    fontSize: "0.85rem",
+    fontSize: "0.86rem",
     color: colors.textMuted,
     margin: 0,
   },
   modeTabs: {
     display: "flex",
-    background: "#f1f5f9",
+    background: colors.surfaceMuted,
     padding: "4px",
     borderRadius: "10px",
     marginBottom: "1.25rem",
@@ -1060,7 +1165,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "7px",
     fontWeight: 700,
     fontSize: "0.85rem",
-    color: "#64748b",
+    color: colors.textMuted,
     cursor: "pointer",
     transition: "all 0.2s",
   },
@@ -1089,6 +1194,7 @@ const styles: Record<string, React.CSSProperties> = {
     transition: "border-color 0.2s",
     width: "100%",
     boxSizing: "border-box",
+    backgroundColor: "#ffffff",
   },
   button: {
     padding: "0.85rem",
@@ -1100,8 +1206,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
     cursor: "pointer",
     marginTop: "0.25rem",
-    transition: "background-color 0.2s",
-    boxShadow: "0 2px 6px rgba(16, 185, 129, 0.3)",
+    boxShadow: shadows.md,
   },
   linkBtn: {
     background: "none",
@@ -1136,7 +1241,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: colors.primaryDark,
   },
   error: {
-    backgroundColor: "#fef2f2",
+    backgroundColor: colors.dangerLight,
     border: "1px solid #fecaca",
     color: "#b91c1c",
     padding: "0.65rem 0.85rem",

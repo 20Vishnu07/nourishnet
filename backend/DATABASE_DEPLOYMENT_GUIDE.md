@@ -1,10 +1,13 @@
-# NourishNet — Production Database Deployment Guide
+# NourishNet — Database Deployment Notes (Railway Examples)
 
 > [!WARNING]
 > ### Critical Notice: Railway Ephemeral Filesystem & SQLite Persistence
 > By default, Railway containers utilize an **ephemeral filesystem**. Every redeploy, configuration change, or container restart re-spawns from the build image, completely wiping any un-mounted local SQLite database file (`nourishnet.db`).
 >
 > If you run SQLite without a persistent volume in production, **all user accounts, food donations, and claim history will be lost on every deployment**.
+
+> [!IMPORTANT]
+> This file contains optional Railway examples, not the repository's verified current hosting or database setup. The application currently defaults to SQLite, passes SQLite-specific connection arguments in `backend/app/database.py`, and does not include a PostgreSQL driver in `backend/requirements.txt`. The PostgreSQL option below is therefore not a drop-in configuration: do not use it until the engine setup and dependencies are updated and migrations, persistence, and backup/restore behavior have been tested against the selected database.
 
 ---
 

@@ -379,7 +379,10 @@ export default function LoginPage() {
 
         <div style={{ textAlign: "center", marginBottom: "1.25rem" }}>
           <div style={{ fontSize: "2.4rem", marginBottom: "4px" }}>🌱</div>
-          <h1 style={styles.title}>{t("common.appName")}</h1>
+          <h1 style={styles.title}>
+            <span style={{ color: colors.textDark }}>Nourish</span>
+            <span style={{ color: colors.primary }}>Net</span>
+          </h1>
           <p style={styles.subtitle}>{t("common.subtitle")}</p>
         </div>
 
@@ -957,6 +960,19 @@ export default function LoginPage() {
             </button>
           </form>
         )}
+
+        <div
+          style={{
+            marginTop: "1.25rem",
+            paddingTop: "0.85rem",
+            borderTop: `1px solid ${colors.border}`,
+            textAlign: "center",
+            fontSize: "0.75rem",
+            color: colors.textMuted,
+          }}
+        >
+          ✨ NourishNet • Created by <strong style={{ color: colors.primary }}>Vishnu</strong>
+        </div>
       </div>
 
       {/* CELEBRATION / ACCOUNT CREATED SUCCESS POPUP MODAL */}
@@ -1138,10 +1154,11 @@ const styles: Record<string, React.CSSProperties> = {
     boxSizing: "border-box",
   },
   title: {
-    fontSize: "1.6rem",
+    fontSize: "1.8rem",
     fontWeight: 800,
-    fontFamily: fonts.display,
+    fontFamily: fonts.brand,
     color: colors.primary,
+    letterSpacing: "-0.025em",
     margin: "0 0 0.25rem 0",
   },
   subtitle: {

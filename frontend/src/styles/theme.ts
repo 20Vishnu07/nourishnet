@@ -1,4 +1,5 @@
 export const fonts = {
+  brand: "var(--font-brand, 'Fraunces', Georgia, serif)",
   display: "var(--font-display, 'Outfit', 'Plus Jakarta Sans', sans-serif)",
   body: "var(--font-main, 'Plus Jakarta Sans', sans-serif)",
 };

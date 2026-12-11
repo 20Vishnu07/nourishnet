@@ -116,7 +116,10 @@ export default function DashboardPage() {
             >
               <span style={{ fontSize: "1.5rem" }}>🌱</span>
               <div>
-                <h1 style={styles.title}>{t("common.appName")}</h1>
+                <h1 style={styles.title}>
+                  <span style={{ color: colors.textDark }}>Nourish</span>
+                  <span style={{ color: currentTheme.color }}>Net</span>
+                </h1>
                 <div style={styles.liveIndicator}>
                   <span className="pulse-dot" />
                   <span style={{ fontSize: "0.7rem", color: colors.textMuted, fontWeight: 600 }}>
@@ -294,6 +297,27 @@ export default function DashboardPage() {
         {activeRole === "ngo" && <NGODashboard />}
         {activeRole === "volunteer" && <VolunteerDashboard />}
       </main>
+
+      <footer
+        style={{
+          borderTop: `1px solid ${colors.border}`,
+          background: "#ffffff",
+          padding: "0.9rem clamp(0.75rem, 3vw, 1.75rem)",
+          textAlign: "center",
+          fontSize: "0.8rem",
+          color: colors.textMuted,
+        }}
+      >
+        NourishNet Redistribution Platform • ✨ Created by{" "}
+        <a
+          href="https://github.com/20Vishnu07/nourishnet"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: currentTheme.color, fontWeight: 700, textDecoration: "none" }}
+        >
+          Vishnu
+        </a>
+      </footer>
     </div>
   );
 }
@@ -323,12 +347,12 @@ const styles: Record<string, React.CSSProperties> = {
   },
   title: {
     margin: 0,
-    fontSize: "1.3rem",
+    fontSize: "1.45rem",
     fontWeight: 800,
-    fontFamily: fonts.display,
+    fontFamily: fonts.brand,
     color: colors.primary,
-    letterSpacing: "-0.02em",
-    lineHeight: 1.1,
+    letterSpacing: "-0.025em",
+    lineHeight: 1.05,
   },
   liveIndicator: {
     display: "flex",

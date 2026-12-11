@@ -20,7 +20,9 @@ export default function LandingPage() {
               🌱
             </span>
             <span className="landing-brand__copy">
-              <span className="landing-brand__name">{t("common.appName")}</span>
+              <span className="landing-brand__name">
+                Nourish<span className="landing-brand__accent">Net</span>
+              </span>
               <span className="landing-brand__tagline">{t("landing.brandTagline")}</span>
             </span>
           </Link>
@@ -215,14 +217,24 @@ export default function LandingPage() {
                 🌱
               </span>
               <span className="landing-brand__copy">
-                <span className="landing-brand__name">{t("common.appName")}</span>
+                <span className="landing-brand__name">
+                  Nourish<span className="landing-brand__accent">Net</span>
+                </span>
                 <span className="landing-brand__tagline">{t("landing.footerTagline")}</span>
               </span>
             </Link>
           </div>
           <div className="landing-footer__meta">
+            <a
+              className="landing-creator-badge"
+              href="https://github.com/20Vishnu07/nourishnet"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              ✨ Created by <strong>Vishnu</strong>
+            </a>
             <a href="mailto:contact@nourishnet.me">contact@nourishnet.me</a>
-            <span>© {new Date().getFullYear()} NourishNet</span>
+            <span>© {new Date().getFullYear()} NourishNet • Built by Vishnu</span>
           </div>
         </div>
       </footer>

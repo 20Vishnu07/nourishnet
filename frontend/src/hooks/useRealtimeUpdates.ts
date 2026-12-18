@@ -73,18 +73,41 @@ export function useRealtimeUpdates({
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimeoutRef = useRef<number | null>(null);
   const pollingIntervalRef = useRef<number | null>(null);
+  const callbacksRef = useRef({
+    onNewDonation,
+    onClaimStatusUpdated,
+    onVolunteerLocationUpdated,
+    onVolunteerRequestCreated,
+    onPollFallback,
+  });
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onNewDonation,
+      onClaimStatusUpdated,
+      onVolunteerLocationUpdated,
+      onVolunteerRequestCreated,
+      onPollFallback,
+    };
+  }, [
+    onNewDonation,
+    onClaimStatusUpdated,
+    onVolunteerLocationUpdated,
+    onVolunteerRequestCreated,
+    onPollFallback,
+  ]);
 
   const startFallbackPolling = useCallback(() => {
     if (pollingIntervalRef.current) return;
     setIsFallbackMode(true);
     console.info("[Realtime] WebSocket unavailable. Activating fallback REST polling.");
-    if (onPollFallback) {
-      onPollFallback();
+    if (callbacksRef.current.onPollFallback) {
+      callbacksRef.current.onPollFallback();
       pollingIntervalRef.current = window.setInterval(() => {
-        onPollFallback();
+        callbacksRef.current.onPollFallback?.();
       }, pollIntervalMs);
     }
-  }, [onPollFallback, pollIntervalMs]);
+  }, [pollIntervalMs]);
 
   const stopFallbackPolling = useCallback(() => {
     if (pollingIntervalRef.current) {
@@ -120,20 +143,27 @@ export function useRealtimeUpdates({
       ws.onmessage = (event) => {
         try {
           const data: WebSocketMessage = JSON.parse(event.data);
-          if (data.type === "NEW_DONATION" && onNewDonation && data.donation) {
-            onNewDonation(data.donation);
-          } else if (data.type === "CLAIM_STATUS_UPDATED" && onClaimStatusUpdated && data.claim) {
-            onClaimStatusUpdated(data.claim);
-          } else if (data.type === "VOLUNTEER_LOCATION_UPDATED" && onVolunteerLocationUpdated && data.claim_id != null && data.lat != null && data.lng != null) {
-            onVolunteerLocationUpdated({
+          const cbs = callbacksRef.current;
+          if (data.type === "NEW_DONATION" && cbs.onNewDonation && data.donation) {
+            cbs.onNewDonation(data.donation);
+          } else if (data.type === "CLAIM_STATUS_UPDATED" && cbs.onClaimStatusUpdated && data.claim) {
+            cbs.onClaimStatusUpdated(data.claim);
+          } else if (
+            data.type === "VOLUNTEER_LOCATION_UPDATED" &&
+            cbs.onVolunteerLocationUpdated &&
+            data.claim_id != null &&
+            data.lat != null &&
+            data.lng != null
+          ) {
+            cbs.onVolunteerLocationUpdated({
               claim_id: data.claim_id,
               lat: data.lat,
               lng: data.lng,
               status: data.status,
               volunteer_id: data.volunteer_id,
             });
-          } else if (data.type === "VOLUNTEER_REQUEST_CREATED" && onVolunteerRequestCreated && data.claim) {
-            onVolunteerRequestCreated(data.claim);
+          } else if (data.type === "VOLUNTEER_REQUEST_CREATED" && cbs.onVolunteerRequestCreated && data.claim) {
+            cbs.onVolunteerRequestCreated(data.claim);
           }
         } catch (err) {
           console.warn("[Realtime] Malformed message received:", err);
@@ -168,15 +198,7 @@ export function useRealtimeUpdates({
       console.warn("[Realtime] Failed to initialize WebSocket:", err);
       startFallbackPolling();
     }
-  }, [
-    token,
-    onNewDonation,
-    onClaimStatusUpdated,
-    onVolunteerLocationUpdated,
-    onVolunteerRequestCreated,
-    startFallbackPolling,
-    stopFallbackPolling,
-  ]);
+  }, [token, startFallbackPolling, stopFallbackPolling]);
 
   useEffect(() => {
     connect();

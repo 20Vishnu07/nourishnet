@@ -83,10 +83,10 @@
       "imageAlt": "Community volunteers preparing to share food"
     },
     {
-      "titleKey": "landing.galleryAi",
-      "descriptionKey": "landing.galleryAiDesc",
-      "image": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=720&q=80",
-      "imageAlt": "Data visualization representing surplus estimates"
+      "titleKey": "landing.gallerySafety",
+      "descriptionKey": "landing.gallerySafetyDesc",
+      "image": "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=720&q=80",
+      "imageAlt": "Kitchen chef packing hygienic food trays with safety verification"
     }
   ]
 }

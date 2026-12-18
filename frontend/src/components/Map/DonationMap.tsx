@@ -87,6 +87,9 @@ import { searchAddressNominatim } from "../../hooks/useGeolocation";
 export interface DonationMarker {
   id: number;
   food_type: string;
+  food_category?: string | null;
+  dietary_type?: string | null;
+  storage_type?: string | null;
   quantity: number;
   unit: string;
   status: string;
@@ -329,6 +332,14 @@ export default function DonationMap({
                 <span style={{ color: "#0284c7", fontWeight: 700 }}>
                   {d.quantity} {d.unit}
                 </span>
+                {(d.food_category || d.dietary_type || d.storage_type) && (
+                  <>
+                    <br />
+                    <span style={{ color: "#0d7a5f", fontWeight: 600, fontSize: "0.78rem" }}>
+                      {[d.food_category, d.dietary_type, d.storage_type].filter(Boolean).join(" · ")}
+                    </span>
+                  </>
+                )}
                 <br />
                 <strong>Status:</strong>{" "}
                 <span style={{ textTransform: "capitalize", fontWeight: 600 }}>{d.status}</span>

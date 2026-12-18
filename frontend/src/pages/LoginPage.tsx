@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth, isTokenValidLocally, type UserRole } from "../contexts/AuthContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import NourishNetLogo from "../components/NourishNetLogo";
 import { colors, shadows, fonts } from "../styles/theme";
 import { apiFetch, warmUpBackend } from "../config/api";
 
@@ -378,7 +379,9 @@ export default function LoginPage() {
         )}
 
         <div style={{ textAlign: "center", marginBottom: "1.25rem" }}>
-          <div style={{ fontSize: "2.4rem", marginBottom: "4px" }}>🌱</div>
+          <div style={{ display: "inline-flex", justifyContent: "center", marginBottom: "8px" }}>
+            <NourishNetLogo size={54} />
+          </div>
           <h1 style={styles.title}>
             <span style={{ color: colors.textDark }}>Nourish</span>
             <span style={{ color: colors.primary }}>Net</span>

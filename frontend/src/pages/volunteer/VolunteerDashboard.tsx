@@ -6,10 +6,18 @@ import { useGeolocation } from "../../hooks/useGeolocation";
 import { useRealtimeUpdates } from "../../hooks/useRealtimeUpdates";
 import { blastPaperConfetti } from "../../utils/confetti";
 import LiveTrackingMap from "../../components/Map/LiveTrackingMap";
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildWhatsAppHandoffUrl,
+  formatExpiryCountdown,
+} from "../../utils/handoff";
 
 interface Donation {
   id: number;
   food_type: string;
+  food_category?: string | null;
+  dietary_type?: string | null;
+  storage_type?: string | null;
   quantity: number;
   unit: string;
   status: string;
@@ -19,7 +27,8 @@ interface Donation {
   image_url?: string | null;
   donor?: {
     name: string;
-    phone: string;
+    phone?: string | null;
+    address?: string | null;
   } | null;
 }
 
@@ -33,6 +42,9 @@ interface Claim {
   volunteer_lng?: number | null;
   volunteer_updated_at?: string | null;
   delivery_photo?: string | null;
+  handoff_pin?: string | null;
+  has_handoff_pin?: boolean;
+  pin_verified?: boolean;
   status: string;
   claimed_at: string;
   donation?: Donation | null;
@@ -77,9 +89,9 @@ export default function VolunteerDashboard() {
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   const [isSharingLocation, setIsSharingLocation] = useState(true);
   const [deliveryPhotoMap, setDeliveryPhotoMap] = useState<Record<number, string>>({});
-  const [simStep, setSimStep] = useState(0);
   const [showMissionCelebration, setShowMissionCelebration] = useState(false);
   const [expandedMapClaimId, setExpandedMapClaimId] = useState<number | null>(null);
+  const [pinInputs, setPinInputs] = useState<Record<number, string>>({});
 
   const locationWatchIdRef = useRef<number | null>(null);
 
@@ -322,14 +334,30 @@ export default function VolunteerDashboard() {
     reader.readAsDataURL(file);
   };
 
-  const updateStatus = async (claimId: number, newStatus: string, deliveryPhoto?: string | null) => {
+  const updateStatus = async (
+    claim: Claim,
+    newStatus: string,
+    deliveryPhoto?: string | null,
+  ) => {
     setError(null);
     setSuccess(null);
+    const enteredPin = (pinInputs[claim.id] || "").trim();
+    const requiresPin = Boolean(claim.has_handoff_pin ?? claim.handoff_pin);
+    if (newStatus === "picked_up" && requiresPin && enteredPin.length !== 4) {
+      setError("Please enter the donor's 4-digit pickup handoff PIN before confirming pickup.");
+      return;
+    }
     try {
-      await apiFetch(`/claims/${claimId}/status`, {
+      await apiFetch(`/claims/${claim.id}/status`, {
         method: "PATCH",
         token,
-        body: { status: newStatus, delivery_photo: deliveryPhoto || undefined },
+        body: {
+          status: newStatus,
+          delivery_photo: deliveryPhoto || undefined,
+          ...(newStatus === "picked_up" && requiresPin
+            ? { handoff_pin: enteredPin, verify_pin: true }
+            : {}),
+        },
       });
       setSuccess(t("volunteer.claimUpdated", { status: newStatus }));
       if (newStatus === "delivered") {
@@ -340,7 +368,7 @@ export default function VolunteerDashboard() {
       }
       setDeliveryPhotoMap((prev) => {
         const copy = { ...prev };
-        delete copy[claimId];
+        delete copy[claim.id];
         return copy;
       });
       await refreshAll();
@@ -349,38 +377,22 @@ export default function VolunteerDashboard() {
     }
   };
 
-  // Simulated GPS movement stepper for desktop testing
-  const handleSimulateMovement = (claim: Claim) => {
-    const donation = donationDetails[claim.donation_id];
-    if (!donation) return;
-
-    const nextStep = simStep + 1;
-    setSimStep(nextStep);
-
-    // Calculate simulated path between user and donor/destination
-    const tRatio = Math.min(nextStep * 0.2, 1.0);
-    const targetLat = claim.status === "picked_up" ? donation.pickup_lat + 0.01 : donation.pickup_lat;
-    const targetLng = claim.status === "picked_up" ? donation.pickup_lng + 0.01 : donation.pickup_lng;
-
-    const simLat = currentLat + (targetLat - currentLat) * tRatio;
-    const simLng = currentLng + (targetLng - currentLng) * tRatio;
-
-    postLocation(claim.id, simLat, simLng);
-    setSuccess(`🚗 Simulated location advance: (${simLat.toFixed(4)}, ${simLng.toFixed(4)}) transmitted live to NGO!`);
-  };
-
   const statusFlow: Record<string, { next: string; label: string; emoji: string }> = {
     pending: { next: "picked_up", label: t("volunteer.markPickedUp"), emoji: "📦" },
     assigned: { next: "picked_up", label: t("volunteer.markPickedUp"), emoji: "📦" },
     picked_up: { next: "delivered", label: t("volunteer.markDelivered"), emoji: "✅" },
   };
 
+  const visibleAvailableClaims = availableClaims.filter((claim) => {
+    const d = claim.donation ?? donationDetails[claim.donation_id];
+    return !(d && (d.status === "expired" || formatExpiryCountdown(d.expiry_time).expired));
+  });
   const completedClaims = claims.filter((c) => c.status === "delivered");
   const activeMissions = claims.filter((c) => c.status === "assigned" || c.status === "picked_up");
   const primaryActiveMission = activeMissions[0];
   const totalKgTransported = completedClaims.reduce((acc, c) => {
     const d = donationDetails[c.donation_id];
-    return acc + (d ? (d.unit === "kg" ? Number(d.quantity) : Number(d.quantity) * 0.5) : 10);
+    return acc + (d ? (d.unit === "kg" ? Number(d.quantity) : Number(d.quantity) * 0.5) : 0);
   }, 0);
   const rankTitle = completedClaims.length >= 10 ? "🥇 Gold Champion" : completedClaims.length >= 3 ? "🥈 Silver Guardian" : "🥉 Bronze Courier";
 
@@ -577,7 +589,10 @@ export default function VolunteerDashboard() {
             </button>
           </div>
           <div style={{ fontSize: "0.9rem", color: "#78350f" }}>
-            Food: <strong>{donationDetails[primaryActiveMission.donation_id]?.food_type || "Surplus Food"}</strong> ({donationDetails[primaryActiveMission.donation_id]?.quantity || "10"} {donationDetails[primaryActiveMission.donation_id]?.unit || "kg"})
+            Food: <strong>{donationDetails[primaryActiveMission.donation_id]?.food_type || `Mission #${primaryActiveMission.id}`}</strong>
+            {donationDetails[primaryActiveMission.donation_id]
+              ? ` (${donationDetails[primaryActiveMission.donation_id]!.quantity} ${donationDetails[primaryActiveMission.donation_id]!.unit})`
+              : ""}
             {" • "}
             Status: <strong>{primaryActiveMission.status === "picked_up" ? "📦 Food Picked Up - Heading to Shelter" : "🚗 Assigned - Head to Donor for Pickup"}</strong>
           </div>
@@ -585,74 +600,59 @@ export default function VolunteerDashboard() {
       )}
 
       {/* GPS BAR */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
-        <span style={{
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap", gap: "12px" }}>
+        <span className="dash-mono" style={{
           fontSize: "0.8rem",
           color: isAutoDetected ? "#0d7a5f" : "#475569",
           fontWeight: 600,
           display: "inline-flex",
           alignItems: "center",
-          gap: "4px",
+          gap: "6px",
           background: isAutoDetected ? "#ecfdf5" : "#f1f5f9",
-          padding: "5px 12px",
+          padding: "7px 14px",
           borderRadius: "8px",
           border: isAutoDetected ? "1px solid #a7f3d0" : "1px solid #e7e5df",
         }}>
           📍 {isAutoDetected ? "Location Auto-Detected" : "Volunteer Location"}: {currentLat.toFixed(4)}, {currentLng.toFixed(4)}
         </span>
 
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div className="dash-btn-row">
           <button
             type="button"
+            className="dash-btn"
             onClick={handleAutoDetectGps}
             disabled={detectingGps}
             style={{
-              ...styles.refreshBtn,
               background: detectingGps ? "#94a3b8" : "#c26d1f",
               color: "#ffffff",
               border: "none",
-              fontWeight: 700,
-              marginBottom: 0,
               cursor: detectingGps ? "not-allowed" : "pointer",
             }}
           >
             {detectingGps ? "⏳ Detecting..." : "🎯 Auto-Detect / Recalibrate GPS"}
           </button>
-          <button onClick={refreshAll} style={{ ...styles.refreshBtn, marginBottom: 0 }} disabled={loading || detectingGps}>
+          <button
+            type="button"
+            className="dash-btn"
+            onClick={refreshAll}
+            style={{ background: "#ffffff", color: "#14221b", border: "1.5px solid #cbd5e1" }}
+            disabled={loading || detectingGps}
+          >
             {loading ? t("common.loading") : `🔄 ${t("common.refresh")}`}
           </button>
         </div>
       </div>
 
       {/* TABS NAVIGATION */}
-      <div style={{
-        display: "flex",
-        background: "#f1f5f9",
-        padding: "4px",
-        borderRadius: "10px",
-        marginBottom: "1.25rem",
-        gap: "4px",
-        overflowX: "auto",
-      }}>
+      <div className="dash-tabs" role="tablist">
         <button
           type="button"
+          className="dash-tab-btn"
           onClick={() => setActiveTab("overview")}
           style={{
-            flex: 1,
-            padding: "10px",
-            border: "none",
-            borderRadius: "8px",
-            fontWeight: 700,
-            fontSize: "0.88rem",
-            cursor: "pointer",
-            background: activeTab === "overview" ? "#ffffff" : "transparent",
+            background: activeTab === "overview" ? "#fffbeb" : "transparent",
+            border: `1.5px solid ${activeTab === "overview" ? "#fde68a" : "transparent"}`,
             color: activeTab === "overview" ? "#c26d1f" : "#4b5b53",
-            boxShadow: activeTab === "overview" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "8px",
-            whiteSpace: "nowrap",
           }}
         >
           <span>🏠 Overview Homepage</span>
@@ -660,64 +660,42 @@ export default function VolunteerDashboard() {
 
         <button
           type="button"
+          className="dash-tab-btn"
           onClick={() => setActiveTab("available")}
           style={{
-            flex: 1,
-            padding: "10px",
-            border: "none",
-            borderRadius: "8px",
-            fontWeight: 700,
-            fontSize: "0.88rem",
-            cursor: "pointer",
-            background: activeTab === "available" ? "#ffffff" : "transparent",
+            background: activeTab === "available" ? "#fffbeb" : "transparent",
+            border: `1.5px solid ${activeTab === "available" ? "#fde68a" : "transparent"}`,
             color: activeTab === "available" ? "#c26d1f" : "#4b5b53",
-            boxShadow: activeTab === "available" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "8px",
-            whiteSpace: "nowrap",
           }}
         >
           <span>📍 Open Delivery Requests</span>
-          <span style={{
-            background: activeTab === "available" ? "#fef3c7" : "#e7e5df",
+          <span className="dash-mono" style={{
+            background: activeTab === "available" ? "#fef3c7" : "#f1f5f9",
             color: activeTab === "available" ? "#9a5414" : "#4b5b53",
-            padding: "2px 7px",
-            borderRadius: "10px",
+            padding: "2px 8px",
+            borderRadius: "12px",
             fontSize: "0.75rem",
           }}>
-            {availableClaims.length}
+            {visibleAvailableClaims.length}
           </span>
         </button>
 
         <button
           type="button"
+          className="dash-tab-btn"
           onClick={() => setActiveTab("my_deliveries")}
           style={{
-            flex: 1,
-            padding: "10px",
-            border: "none",
-            borderRadius: "8px",
-            fontWeight: 700,
-            fontSize: "0.88rem",
-            cursor: "pointer",
-            background: activeTab === "my_deliveries" ? "#ffffff" : "transparent",
+            background: activeTab === "my_deliveries" ? "#fffbeb" : "transparent",
+            border: `1.5px solid ${activeTab === "my_deliveries" ? "#fde68a" : "transparent"}`,
             color: activeTab === "my_deliveries" ? "#c26d1f" : "#4b5b53",
-            boxShadow: activeTab === "my_deliveries" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "8px",
-            whiteSpace: "nowrap",
           }}
         >
           <span>🚗 My Deliveries</span>
-          <span style={{
-            background: activeTab === "my_deliveries" ? "#fef3c7" : "#e7e5df",
+          <span className="dash-mono" style={{
+            background: activeTab === "my_deliveries" ? "#fef3c7" : "#f1f5f9",
             color: activeTab === "my_deliveries" ? "#9a5414" : "#4b5b53",
-            padding: "2px 7px",
-            borderRadius: "10px",
+            padding: "2px 8px",
+            borderRadius: "12px",
             fontSize: "0.75rem",
           }}>
             {claims.length}
@@ -912,7 +890,7 @@ export default function VolunteerDashboard() {
                     cursor: "pointer",
                   }}
                 >
-                  🚗 View Available Rescue Missions ({availableClaims.length})
+                  🚗 View Available Rescue Missions ({visibleAvailableClaims.length})
                 </button>
               </div>
             )}
@@ -977,7 +955,7 @@ export default function VolunteerDashboard() {
             <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>Available Surplus Delivery Dispatches</span>
           </div>
 
-          {availableClaims.length === 0 ? (
+          {visibleAvailableClaims.length === 0 ? (
             <div style={styles.empty}>
               <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>🌿</div>
               <h3 style={{ margin: "0 0 0.5rem", color: "#334155" }}>No open delivery requests</h3>
@@ -987,8 +965,17 @@ export default function VolunteerDashboard() {
             </div>
           ) : (
             <div style={styles.list}>
-              {availableClaims.map((claim) => {
+              {[...visibleAvailableClaims]
+                .sort((a, b) => {
+                  const da = donationDetails[a.donation_id];
+                  const db = donationDetails[b.donation_id];
+                  const ta = da ? new Date(da.expiry_time).getTime() : Number.MAX_SAFE_INTEGER;
+                  const tb = db ? new Date(db.expiry_time).getTime() : Number.MAX_SAFE_INTEGER;
+                  return ta - tb;
+                })
+                .map((claim) => {
                 const donation = donationDetails[claim.donation_id];
+                const countdown = donation ? formatExpiryCountdown(donation.expiry_time) : null;
                 return (
                   <div key={claim.id} style={{ ...styles.card, borderLeft: "5px solid #c26d1f" }}>
                     <div style={styles.cardHeader}>
@@ -1001,18 +988,37 @@ export default function VolunteerDashboard() {
                             ({donation.quantity} {donation.unit})
                           </span>
                         )}
+                        {donation && (donation.food_category || donation.dietary_type || donation.storage_type) && (
+                          <span style={{ marginLeft: "8px", fontSize: "0.75rem", fontWeight: 700, color: "#4b5b53", background: "#f3f0e8", padding: "2px 8px", borderRadius: "999px" }}>
+                            {[donation.food_category, donation.dietary_type, donation.storage_type].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
                       </div>
-                      <span style={{
-                        background: "#fef3c7",
-                        color: "#9a5414",
-                        padding: "3px 10px",
-                        borderRadius: "12px",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        textTransform: "uppercase",
-                      }}>
-                        Needs Courier
-                      </span>
+                      <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                        {countdown && (
+                          <span style={{
+                            background: countdown.urgent ? "#fef3c7" : "#ecfdf5",
+                            color: countdown.urgent ? "#9a5414" : "#085c47",
+                            padding: "3px 9px",
+                            borderRadius: "12px",
+                            fontSize: "0.74rem",
+                            fontWeight: 800,
+                          }}>
+                            ⏰ {countdown.label}
+                          </span>
+                        )}
+                        <span style={{
+                          background: "#fef3c7",
+                          color: "#9a5414",
+                          padding: "3px 10px",
+                          borderRadius: "12px",
+                          fontSize: "0.75rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                        }}>
+                          Needs Courier
+                        </span>
+                      </div>
                     </div>
 
                     {donation && (
@@ -1020,9 +1026,13 @@ export default function VolunteerDashboard() {
                         {donation.donor && (
                           <p style={{ margin: "4px 0" }}>
                             👤 <strong>Pickup from Donor:</strong> {donation.donor.name} •{" "}
-                            <a href={`tel:${donation.donor.phone}`} style={{ color: "#c26d1f", fontWeight: 700, textDecoration: "none" }}>
-                              📞 {donation.donor.phone}
-                            </a>
+                            {donation.donor.phone ? (
+                              <a href={`tel:${donation.donor.phone}`} style={{ color: "#c26d1f", fontWeight: 700, textDecoration: "none" }}>
+                                📞 {donation.donor.phone}
+                              </a>
+                            ) : (
+                              <span style={{ color: "#4b5b53" }}>No phone provided</span>
+                            )}
                           </p>
                         )}
                         {claim.ngo && (
@@ -1118,6 +1128,7 @@ export default function VolunteerDashboard() {
               const donation = donationDetails[claim.donation_id];
               const nextAction = statusFlow[claim.status];
               const isCurrentActive = claim.status === "assigned" || claim.status === "picked_up";
+              const requiresPin = Boolean(claim.has_handoff_pin ?? claim.handoff_pin);
 
               return (
                 <div key={claim.id} style={styles.card}>
@@ -1138,9 +1149,13 @@ export default function VolunteerDashboard() {
                       {donation.donor && (
                         <p>
                           👤 <strong>Donor:</strong> {donation.donor.name} •{" "}
-                          <a href={`tel:${donation.donor.phone}`} style={{ color: "#c26d1f", fontWeight: 700, textDecoration: "none" }}>
-                            📞 {donation.donor.phone}
-                          </a>
+                          {donation.donor.phone ? (
+                            <a href={`tel:${donation.donor.phone}`} style={{ color: "#c26d1f", fontWeight: 700, textDecoration: "none" }}>
+                              📞 {donation.donor.phone}
+                            </a>
+                          ) : (
+                            <span style={{ color: "#4b5b53" }}>No phone provided</span>
+                          )}
                         </p>
                       )}
                       {claim.ngo && (
@@ -1149,29 +1164,51 @@ export default function VolunteerDashboard() {
                           {claim.ngo.phone && ` • 📞 ${claim.ngo.phone}`}
                         </p>
                       )}
-                      <p style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                        <span>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "6px" }}>
+                        <span className="dash-mono" style={{ fontSize: "0.84rem" }}>
                           📍 {t("volunteer.location")}: {donation.pickup_lat.toFixed(4)},{" "}
                           {donation.pickup_lng.toFixed(4)}
                         </span>
-                        <a
-                          href={`https://www.google.com/maps/dir/?api=1&origin=${currentLat},${currentLng}&destination=${donation.pickup_lat},${donation.pickup_lng}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            background: "#fef3c7",
-                            color: "#9a5414",
-                            border: "1px solid #fde68a",
-                            padding: "2px 8px",
-                            borderRadius: "6px",
-                            fontWeight: 700,
-                            fontSize: "0.8rem",
-                            textDecoration: "none",
-                          }}
-                        >
-                          🧭 Google Maps Navigation
-                        </a>
-                      </p>
+                        <div className="dash-utility-row" style={{ borderTop: "none", paddingTop: 0, marginTop: 0 }}>
+                          <a
+                            href={buildGoogleMapsDirectionsUrl(donation.pickup_lat, donation.pickup_lng)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="dash-btn"
+                            style={{
+                              background: "#fffbeb",
+                              color: "#9a5414",
+                              border: "1.5px solid #fde68a",
+                            }}
+                          >
+                            🧭 {t("volunteer.navigateMaps", "Navigate via Google Maps")}
+                          </a>
+                          <a
+                            href={buildWhatsAppHandoffUrl({
+                              phone: donation.donor?.phone || claim.ngo?.phone,
+                              foodType: donation.food_type,
+                              quantity: donation.quantity,
+                              unit: donation.unit,
+                              lat: donation.pickup_lat,
+                              lng: donation.pickup_lng,
+                              address: donation.donor?.address,
+                              dietaryType: donation.dietary_type,
+                              foodCategory: donation.food_category,
+                              partnerName: donation.donor?.name || claim.ngo?.org_name || claim.ngo?.name,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="dash-btn"
+                            style={{
+                              background: "#16a34a",
+                              color: "#ffffff",
+                              border: "none",
+                            }}
+                          >
+                            💬 {t("volunteer.coordinateWhatsapp", "Coordinate on WhatsApp")}
+                          </a>
+                        </div>
+                      </div>
                       <p>
                         ⏰ {t("volunteer.expires")}: {new Date(donation.expiry_time).toLocaleString()}
                       </p>
@@ -1225,19 +1262,16 @@ export default function VolunteerDashboard() {
                         </span>
                       </div>
 
-                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      <div className="dash-btn-row">
                         <button
                           type="button"
+                          className="dash-btn"
                           onClick={handleAutoDetectGps}
                           disabled={detectingGps}
                           style={{
                             background: isGpsPrecise ? "#0d7a5f" : "#ffffff",
-                            border: `1px solid ${isGpsPrecise ? "#0d7a5f" : "#c26d1f"}`,
+                            border: `1.5px solid ${isGpsPrecise ? "#0d7a5f" : "#c26d1f"}`,
                             color: isGpsPrecise ? "#ffffff" : "#9a5414",
-                            borderRadius: "6px",
-                            padding: "4px 10px",
-                            fontSize: "0.75rem",
-                            fontWeight: 700,
                             cursor: detectingGps ? "not-allowed" : "pointer",
                           }}
                           title="Lock onto highest precision device GPS coordinates"
@@ -1247,16 +1281,12 @@ export default function VolunteerDashboard() {
 
                         <button
                           type="button"
+                          className="dash-btn"
                           onClick={() => setIsSharingLocation(!isSharingLocation)}
                           style={{
                             background: "#ffffff",
-                            border: "1px solid #c26d1f",
+                            border: "1.5px solid #c26d1f",
                             color: "#9a5414",
-                            borderRadius: "6px",
-                            padding: "4px 10px",
-                            fontSize: "0.75rem",
-                            fontWeight: 700,
-                            cursor: "pointer",
                           }}
                         >
                           {isSharingLocation ? "Pause GPS" : "Resume GPS"}
@@ -1264,36 +1294,15 @@ export default function VolunteerDashboard() {
 
                         <button
                           type="button"
+                          className="dash-btn"
                           onClick={() => setExpandedMapClaimId(expandedMapClaimId === claim.id ? null : claim.id)}
                           style={{
                             background: expandedMapClaimId === claim.id ? "#14221b" : "#ffffff",
-                            border: "1px solid #c26d1f",
-                            color: expandedMapClaimId === claim.id ? "#ffffff" : "#9a5414",
-                            borderRadius: "6px",
-                            padding: "4px 10px",
-                            fontSize: "0.75rem",
-                            fontWeight: 700,
-                            cursor: "pointer",
+                            border: "1.5px solid #14221b",
+                            color: expandedMapClaimId === claim.id ? "#ffffff" : "#14221b",
                           }}
                         >
                           🗺️ {expandedMapClaimId === claim.id ? "Hide Route Map" : "View Route Map"}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSimulateMovement(claim)}
-                          style={{
-                            background: "#c26d1f",
-                            border: "none",
-                            color: "#ffffff",
-                            borderRadius: "6px",
-                            padding: "4px 10px",
-                            fontSize: "0.75rem",
-                            fontWeight: 700,
-                            cursor: "pointer",
-                          }}
-                        >
-                          🧪 Advance GPS (Test)
                         </button>
                       </div>
                     </div>
@@ -1403,13 +1412,47 @@ export default function VolunteerDashboard() {
                       </div>
                     )}
 
-                    <div style={styles.cardActions}>
+                    <div className="dash-btn-row" style={{ marginTop: "1rem", paddingTop: "12px", borderTop: "1px solid #ece8de" }}>
+                      {nextAction && nextAction.next === "picked_up" && requiresPin && (
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={4}
+                          className="dash-mono"
+                          placeholder={t("volunteer.enterHandoffPin", "Enter 4-Digit Handoff PIN")}
+                          value={pinInputs[claim.id] || ""}
+                          onChange={(e) =>
+                            setPinInputs((prev) => ({
+                              ...prev,
+                              [claim.id]: e.target.value.replace(/\D/g, "").slice(0, 4),
+                            }))
+                          }
+                          style={{
+                            minHeight: "40px",
+                            padding: "8px 12px",
+                            borderRadius: "10px",
+                            border: "1.5px solid #cbd5e1",
+                            fontSize: "0.9rem",
+                            fontWeight: 700,
+                            width: "210px",
+                          }}
+                        />
+                      )}
                       {nextAction && (
                         <button
-                          onClick={() => updateStatus(claim.id, nextAction.next, deliveryPhotoMap[claim.id])}
-                          style={styles.actionBtn}
+                          className="dash-btn"
+                          onClick={() => updateStatus(claim, nextAction.next, deliveryPhotoMap[claim.id])}
+                          style={{
+                            background: "#c26d1f",
+                            color: "#ffffff",
+                            border: "none",
+                            boxShadow: "0 2px 6px rgba(194, 109, 31, 0.25)",
+                          }}
                         >
-                          {nextAction.emoji} {nextAction.label}
+                          {nextAction.emoji}{" "}
+                          {nextAction.next === "picked_up" && requiresPin
+                            ? t("volunteer.verifyAndPickup", "Verify PIN & Mark Picked Up")
+                            : nextAction.label}
                         </button>
                       )}
                       {claim.status === "delivered" && (

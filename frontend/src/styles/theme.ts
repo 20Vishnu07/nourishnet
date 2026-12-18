@@ -1,7 +1,9 @@
 export const fonts = {
   brand: "var(--font-brand, 'Fraunces', Georgia, serif)",
-  display: "var(--font-display, 'Outfit', 'Plus Jakarta Sans', sans-serif)",
-  body: "var(--font-main, 'Plus Jakarta Sans', sans-serif)",
+  partition: "var(--font-partition, 'Space Grotesk', sans-serif)",
+  display: "var(--font-display, 'Space Grotesk', 'DM Sans', sans-serif)",
+  body: "var(--font-main, 'DM Sans', sans-serif)",
+  mono: "var(--font-mono, 'JetBrains Mono', monospace)",
 };
 
 export const colors = {

@@ -18,56 +18,78 @@ def run_db_migration():
     try:
         Base.metadata.create_all(bind=engine)
         with engine.connect() as conn:
-            inspector = inspect(engine)
-            if "users" in inspector.get_table_names():
-                columns = [c["name"] for c in inspector.get_columns("users")]
-                if "email" not in columns:
-                    logger.info("Migrating users table: adding email column")
-                    conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(120)"))
-                if "hashed_password" not in columns:
-                    logger.info("Migrating users table: adding hashed_password column")
-                    conn.execute(text("ALTER TABLE users ADD COLUMN hashed_password VARCHAR(255)"))
-                if "org_name" not in columns:
-                    logger.info("Migrating users table: adding org_name column")
-                    conn.execute(text("ALTER TABLE users ADD COLUMN org_name VARCHAR(150)"))
-                if "address" not in columns:
-                    logger.info("Migrating users table: adding address column")
-                    conn.execute(text("ALTER TABLE users ADD COLUMN address VARCHAR(255)"))
-                # Try dropping phone not-null constraint on Postgres if exists
-                try:
-                    conn.execute(text("ALTER TABLE users ALTER COLUMN phone DROP NOT NULL"))
-                except Exception:
-                    pass
-                try:
-                    conn.execute(text("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_phone_key"))
-                except Exception:
-                    pass
+            with conn.begin():
+                inspector = inspect(conn)
+                table_names = set(inspector.get_table_names())
+                if "users" in table_names:
+                    columns = [c["name"] for c in inspector.get_columns("users")]
+                    if "email" not in columns:
+                        logger.info("Migrating users table: adding email column")
+                        conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(120)"))
+                    if "hashed_password" not in columns:
+                        logger.info("Migrating users table: adding hashed_password column")
+                        conn.execute(text("ALTER TABLE users ADD COLUMN hashed_password VARCHAR(255)"))
+                    if "org_name" not in columns:
+                        logger.info("Migrating users table: adding org_name column")
+                        conn.execute(text("ALTER TABLE users ADD COLUMN org_name VARCHAR(150)"))
+                    if "address" not in columns:
+                        logger.info("Migrating users table: adding address column")
+                        conn.execute(text("ALTER TABLE users ADD COLUMN address VARCHAR(255)"))
+                    # Try dropping phone not-null/unique constraints on Postgres if they exist
+                    if engine.dialect.name == "postgresql":
+                        try:
+                            with conn.begin_nested():
+                                conn.execute(text("ALTER TABLE users ALTER COLUMN phone DROP NOT NULL"))
+                        except Exception:
+                            pass
+                        try:
+                            with conn.begin_nested():
+                                conn.execute(text("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_phone_key"))
+                        except Exception:
+                            pass
 
-            if "claims" in inspector.get_table_names():
-                c_columns = [c["name"] for c in inspector.get_columns("claims")]
-                if "needs_volunteer" not in c_columns:
-                    logger.info("Migrating claims table: adding needs_volunteer column")
-                    conn.execute(text("ALTER TABLE claims ADD COLUMN needs_volunteer BOOLEAN DEFAULT FALSE"))
-                if "volunteer_lat" not in c_columns:
-                    logger.info("Migrating claims table: adding volunteer_lat column")
-                    conn.execute(text("ALTER TABLE claims ADD COLUMN volunteer_lat FLOAT"))
-                if "volunteer_lng" not in c_columns:
-                    logger.info("Migrating claims table: adding volunteer_lng column")
-                    conn.execute(text("ALTER TABLE claims ADD COLUMN volunteer_lng FLOAT"))
-                if "volunteer_updated_at" not in c_columns:
-                    logger.info("Migrating claims table: adding volunteer_updated_at column")
-                    conn.execute(text("ALTER TABLE claims ADD COLUMN volunteer_updated_at TIMESTAMP"))
-                if "delivery_photo" not in c_columns:
-                    logger.info("Migrating claims table: adding delivery_photo column")
-                    conn.execute(text("ALTER TABLE claims ADD COLUMN delivery_photo TEXT"))
+                if "claims" in table_names:
+                    c_columns = [c["name"] for c in inspector.get_columns("claims")]
+                    if "needs_volunteer" not in c_columns:
+                        logger.info("Migrating claims table: adding needs_volunteer column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN needs_volunteer BOOLEAN DEFAULT FALSE"))
+                    if "volunteer_lat" not in c_columns:
+                        logger.info("Migrating claims table: adding volunteer_lat column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN volunteer_lat FLOAT"))
+                    if "volunteer_lng" not in c_columns:
+                        logger.info("Migrating claims table: adding volunteer_lng column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN volunteer_lng FLOAT"))
+                    if "volunteer_updated_at" not in c_columns:
+                        logger.info("Migrating claims table: adding volunteer_updated_at column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN volunteer_updated_at TIMESTAMP"))
+                    if "delivery_photo" not in c_columns:
+                        logger.info("Migrating claims table: adding delivery_photo column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN delivery_photo TEXT"))
+                    if "handoff_pin" not in c_columns:
+                        logger.info("Migrating claims table: adding handoff_pin column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN handoff_pin VARCHAR(4)"))
+                    if "pin_verified" not in c_columns:
+                        logger.info("Migrating claims table: adding pin_verified column")
+                        conn.execute(text("ALTER TABLE claims ADD COLUMN pin_verified BOOLEAN DEFAULT FALSE"))
 
-            if "donations" in inspector.get_table_names():
-                d_columns = [c["name"] for c in inspector.get_columns("donations")]
-                if "image_url" not in d_columns:
-                    logger.info("Migrating donations table: adding image_url column")
-                    conn.execute(text("ALTER TABLE donations ADD COLUMN image_url TEXT"))
+                if "donations" in table_names:
+                    d_columns = [c["name"] for c in inspector.get_columns("donations")]
+                    if "image_url" not in d_columns:
+                        logger.info("Migrating donations table: adding image_url column")
+                        conn.execute(text("ALTER TABLE donations ADD COLUMN image_url TEXT"))
+                    if "food_category" not in d_columns:
+                        logger.info("Migrating donations table: adding food_category column")
+                        conn.execute(text("ALTER TABLE donations ADD COLUMN food_category VARCHAR(30)"))
+                    if "dietary_type" not in d_columns:
+                        logger.info("Migrating donations table: adding dietary_type column")
+                        conn.execute(text("ALTER TABLE donations ADD COLUMN dietary_type VARCHAR(30)"))
+                    if "storage_type" not in d_columns:
+                        logger.info("Migrating donations table: adding storage_type column")
+                        conn.execute(text("ALTER TABLE donations ADD COLUMN storage_type VARCHAR(30)"))
+                    if "hygiene_confirmed" not in d_columns:
+                        logger.info("Migrating donations table: adding hygiene_confirmed column")
+                        conn.execute(text("ALTER TABLE donations ADD COLUMN hygiene_confirmed BOOLEAN DEFAULT FALSE"))
 
-            conn.commit()
             logger.info("Database migration completed successfully.")
     except Exception as e:
         logger.error(f"Error during database migration: {e}")

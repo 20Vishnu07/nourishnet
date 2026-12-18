@@ -6,11 +6,20 @@ import { useGeolocation } from "../../hooks/useGeolocation";
 import LocationPicker from "../../components/Map/LocationPicker";
 import { useRealtimeUpdates } from "../../hooks/useRealtimeUpdates";
 import { blastPaperConfetti } from "../../utils/confetti";
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildWhatsAppHandoffUrl,
+  formatExpiryCountdown,
+} from "../../utils/handoff";
 
 interface Donation {
   id: number;
   donor_id: number;
   food_type: string;
+  food_category?: string | null;
+  dietary_type?: string | null;
+  storage_type?: string | null;
+  hygiene_confirmed?: boolean;
   quantity: number;
   unit: string;
   expiry_time: string;
@@ -21,15 +30,49 @@ interface Donation {
   created_at: string;
 }
 
+interface DonorClaimInfo {
+  id: number;
+  donation_id: number;
+  status: string;
+  handoff_pin?: string | null;
+  pin_verified?: boolean;
+  needs_volunteer?: boolean;
+  ngo?: {
+    name?: string | null;
+    org_name?: string | null;
+    phone?: string | null;
+    address?: string | null;
+  } | null;
+  volunteer?: {
+    name?: string | null;
+    phone?: string | null;
+  } | null;
+}
+
+function getHoursUntil11Pm(): string {
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(23, 0, 0, 0);
+  if (target.getTime() <= now.getTime() + 1800000) {
+    target.setDate(target.getDate() + 1);
+  }
+  const diffHours = Math.max(1, Math.round((target.getTime() - now.getTime()) / 3600000));
+  return String(diffHours);
+}
+
 export default function DonorDashboard() {
   const { t } = useTranslation();
   const { appUser, token } = useAuth();
   const { lat, lng, isAutoDetected, refreshExactGps } = useGeolocation();
 
   const [foodType, setFoodType] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [unit, setUnit] = useState("kg");
-  const [expiryHours, setExpiryHours] = useState("6");
+  const [foodCategory, setFoodCategory] = useState("Cooked");
+  const [dietaryType, setDietaryType] = useState("Veg");
+  const [storageType, setStorageType] = useState("Hot");
+  const [quantity, setQuantity] = useState("25");
+  const [unit, setUnit] = useState("plates");
+  const [expiryHours, setExpiryHours] = useState("2");
+  const [hygieneConfirmed, setHygieneConfirmed] = useState(false);
   const [pickupLat, setPickupLat] = useState(lat);
   const [pickupLng, setPickupLng] = useState(lng);
   const [detectingLocation, setDetectingLocation] = useState(false);
@@ -120,6 +163,7 @@ export default function DonorDashboard() {
     }
   };
   const [myDonations, setMyDonations] = useState<Donation[]>([]);
+  const [claimsByDonation, setClaimsByDonation] = useState<Record<number, DonorClaimInfo>>({});
   const [activeTab, setActiveTab] = useState<"overview" | "create" | "donations">("overview");
   const [statusFilter, setStatusFilter] = useState<"all" | "available" | "claimed" | "delivered">("all");
   const [error, setError] = useState<string | null>(null);
@@ -130,10 +174,25 @@ export default function DonorDashboard() {
 
   const loadMyDonations = useCallback(async () => {
     try {
-      const donations = await apiFetch<Donation[]>("/donations/", { token });
+      const donationsEndpoint = appUser?.id
+        ? `/donations/?donor_id=${appUser.id}`
+        : "/donations/";
+      const [donations, claims] = await Promise.all([
+        apiFetch<Donation[]>(donationsEndpoint, { token }),
+        appUser?.id
+          ? apiFetch<DonorClaimInfo[]>(`/claims/?donor_id=${appUser.id}`, { token }).catch(() => [])
+          : Promise.resolve([] as DonorClaimInfo[]),
+      ]);
       setMyDonations(
-        donations.filter((d) => d.donor_id === appUser?.id),
+        appUser?.id ? donations.filter((d) => d.donor_id === appUser.id) : donations
       );
+      const claimMap: Record<number, DonorClaimInfo> = {};
+      for (const c of claims) {
+        if (c.status !== "cancelled" && !claimMap[c.donation_id]) {
+          claimMap[c.donation_id] = c;
+        }
+      }
+      setClaimsByDonation(claimMap);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load donations");
     }
@@ -150,14 +209,40 @@ export default function DonorDashboard() {
     pollIntervalMs: 10000,
   });
 
+  interface RecurringPattern {
+    donor_id: number;
+    food_type: string;
+    food_category?: string | null;
+    dietary_type?: string | null;
+    storage_type?: string | null;
+    typical_quantity: number;
+    unit: string;
+    day_name: string;
+    consecutive_weeks: number;
+    confidence: number;
+    suggestion: string;
+  }
+
   interface PredictionData {
     predicted_surplus_kg: number;
     confidence: number;
     model_status: string;
     message: string;
+    recurring_patterns?: RecurringPattern[];
+    top_suggestion?: string | null;
   }
 
   const [prediction, setPrediction] = useState<PredictionData | null>(null);
+
+  const prefillFromPattern = (pattern: RecurringPattern) => {
+    setFoodType(pattern.food_type);
+    setQuantity(String(pattern.typical_quantity));
+    setUnit(pattern.unit || "plates");
+    if (pattern.food_category) setFoodCategory(pattern.food_category);
+    if (pattern.dietary_type) setDietaryType(pattern.dietary_type);
+    if (pattern.storage_type) setStorageType(pattern.storage_type);
+    setActiveTab("create");
+  };
 
   const loadPrediction = useCallback(async () => {
     if (!appUser?.id) return;
@@ -179,13 +264,23 @@ export default function DonorDashboard() {
     setError(null);
     setSuccess(null);
 
-    if (!foodType.trim() || !quantity) {
+    if (!foodType.trim()) {
       setError("Please fill in all fields");
       return;
     }
 
-    if (!expiryHours || Number(expiryHours) <= 0) {
+    if (!quantity || Number(quantity) <= 0 || Number.isNaN(Number(quantity))) {
+      setError("Please enter a valid positive quantity");
+      return;
+    }
+
+    if (!expiryHours || Number(expiryHours) <= 0 || Number.isNaN(Number(expiryHours))) {
       setError("Please specify a valid number of hours for expiry");
+      return;
+    }
+
+    if (!hygieneConfirmed) {
+      setError("Please confirm the food hygiene and safety check before posting.");
       return;
     }
 
@@ -202,6 +297,10 @@ export default function DonorDashboard() {
           token,
           body: {
             food_type: foodType,
+            food_category: foodCategory,
+            dietary_type: dietaryType,
+            storage_type: storageType,
+            hygiene_confirmed: hygieneConfirmed,
             quantity: Number(quantity),
             unit,
             expiry_time: expiry,
@@ -215,8 +314,9 @@ export default function DonorDashboard() {
       setMyDonations((prev) => [donation, ...prev]);
       setSuccess(t("donor.createdSuccess", { foodType }));
       setFoodType("");
-      setQuantity("");
+      setQuantity("25");
       setFoodPhoto(null);
+      setHygieneConfirmed(false);
       setActiveTab("overview");
 
       // Colorful blasting papers confetti celebration for food donor
@@ -260,6 +360,73 @@ export default function DonorDashboard() {
     { label: "📦 Packaged Food", val: "Packaged Dry Groceries" },
     { label: "🥛 Dairy", val: "Milk & Dairy Products" },
   ];
+
+  const aiForecastBanner = prediction ? (
+    <div
+      style={{
+        background: "linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)",
+        border: "1px solid #a7f3d0",
+        borderRadius: "14px",
+        padding: "1rem 1.25rem",
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.4rem",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+        <span style={{ fontWeight: 800, color: "#065f46", fontSize: "0.95rem" }}>
+          🤖 {t("donor.aiForecastTitle")}
+        </span>
+        <span
+          style={{
+            fontSize: "0.75rem",
+            padding: "3px 10px",
+            borderRadius: "12px",
+            background: prediction.model_status === "trained_prediction" ? "#dcfce7" : "#fef3c7",
+            color: prediction.model_status === "trained_prediction" ? "#166534" : "#92400e",
+            fontWeight: 700,
+          }}
+        >
+          {prediction.model_status === "trained_prediction" ? t("donor.personalizedModel") : t("donor.regionalBaseline")}
+        </span>
+      </div>
+      <p style={{ margin: "2px 0 0", fontSize: "0.9rem", color: "#334155" }}>
+        {t("donor.expectedSurplus")}{" "}
+        <strong className="dash-mono" style={{ color: "#0d7a5f", fontSize: "1.1rem" }}>
+          ~{prediction.predicted_surplus_kg} kg
+        </strong>{" "}
+        <span className="dash-mono" style={{ fontSize: "0.8rem", color: "#4b5b53" }}>
+          ({t("donor.confidence")} {Math.round(prediction.confidence * 100)}%)
+        </span>
+      </p>
+      {prediction.recurring_patterns && prediction.recurring_patterns.length > 0 && (
+        <div style={{ marginTop: "8px", paddingTop: "10px", borderTop: "1px solid #a7f3d0", display: "flex", flexDirection: "column", gap: "8px" }}>
+          {prediction.recurring_patterns.slice(0, 2).map((pat) => (
+            <div
+              key={`${pat.food_type}-${pat.day_name}`}
+              style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}
+            >
+              <span style={{ fontSize: "0.85rem", color: "#065f46", fontWeight: 600 }}>
+                🔥 <strong>{pat.consecutive_weeks}-week {pat.day_name} pattern:</strong> {pat.suggestion}
+              </span>
+              <button
+                type="button"
+                className="dash-btn"
+                onClick={() => prefillFromPattern(pat)}
+                style={{
+                  background: "#0d7a5f",
+                  color: "#ffffff",
+                  border: "none",
+                }}
+              >
+                ⚡ {t("donor.prefillRecurring", `Prefill ${pat.day_name} ${pat.food_type}`)}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -417,31 +584,14 @@ export default function DonorDashboard() {
       </div>
 
       {/* 2. TAB CONTROLS */}
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          borderBottom: "2px solid #e7e5df",
-          paddingBottom: "4px",
-          overflowX: "auto",
-        }}
-      >
+      <div className="dash-tabs" role="tablist">
         <button
           onClick={() => setActiveTab("overview")}
+          className="dash-tab-btn"
           style={{
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "overview" ? "3px solid #0d7a5f" : "3px solid transparent",
-            padding: "10px 18px",
-            fontSize: "0.95rem",
-            fontWeight: 700,
+            background: activeTab === "overview" ? "#ecfdf5" : "transparent",
+            border: `1.5px solid ${activeTab === "overview" ? "#a7f3d0" : "transparent"}`,
             color: activeTab === "overview" ? "#0d7a5f" : "#4b5b53",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
           }}
         >
           <span>🏠 Overview Homepage</span>
@@ -449,20 +599,11 @@ export default function DonorDashboard() {
 
         <button
           onClick={() => setActiveTab("create")}
+          className="dash-tab-btn"
           style={{
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "create" ? "3px solid #0d7a5f" : "3px solid transparent",
-            padding: "10px 18px",
-            fontSize: "0.95rem",
-            fontWeight: 700,
+            background: activeTab === "create" ? "#ecfdf5" : "transparent",
+            border: `1.5px solid ${activeTab === "create" ? "#a7f3d0" : "transparent"}`,
             color: activeTab === "create" ? "#0d7a5f" : "#4b5b53",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
           }}
         >
           <span>➕ Post Surplus Food</span>
@@ -470,28 +611,20 @@ export default function DonorDashboard() {
 
         <button
           onClick={() => setActiveTab("donations")}
+          className="dash-tab-btn"
           style={{
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "donations" ? "3px solid #0d7a5f" : "3px solid transparent",
-            padding: "10px 18px",
-            fontSize: "0.95rem",
-            fontWeight: 700,
+            background: activeTab === "donations" ? "#ecfdf5" : "transparent",
+            border: `1.5px solid ${activeTab === "donations" ? "#a7f3d0" : "transparent"}`,
             color: activeTab === "donations" ? "#0d7a5f" : "#4b5b53",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
           }}
         >
           <span>📋 My Donation Listings</span>
           <span
+            className="dash-mono"
             style={{
               fontSize: "0.75rem",
-              background: activeTab === "donations" ? "#ecfdf5" : "#f1f5f9",
-              color: activeTab === "donations" ? "#0d7a5f" : "#4b5b53",
+              background: activeTab === "donations" ? "#d1fae5" : "#f1f5f9",
+              color: activeTab === "donations" ? "#065f46" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
             }}
@@ -609,7 +742,15 @@ export default function DonorDashboard() {
               </div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem" }}>
-                {myDonations.slice(0, 4).map((d) => (
+                {myDonations.slice(0, 4).map((d) => {
+                  const activeClaim = claimsByDonation[d.id];
+                  const countdown = formatExpiryCountdown(d.expiry_time);
+                  const isExpiredAvailable = d.status === "available" && countdown.expired;
+                  const displayStatus = isExpiredAvailable ? "expired" : d.status;
+                  const contactPhone = activeClaim?.volunteer?.phone || activeClaim?.ngo?.phone;
+                  const partnerLabel =
+                    activeClaim?.volunteer?.name || activeClaim?.ngo?.org_name || activeClaim?.ngo?.name;
+                  return (
                   <div
                     key={d.id}
                     style={{
@@ -635,38 +776,46 @@ export default function DonorDashboard() {
                             padding: "3px 8px",
                             borderRadius: "12px",
                             background:
-                              d.status === "available"
+                              displayStatus === "available"
                                 ? "#ecfdf5"
-                                : d.status === "claimed"
+                                : displayStatus === "claimed"
                                 ? "#eff6ff"
-                                : d.status === "picked_up"
+                                : displayStatus === "picked_up"
                                 ? "#fffbeb"
+                                : displayStatus === "expired"
+                                ? "#f1f5f9"
                                 : "#f0fdf4",
                             color:
-                              d.status === "available"
+                              displayStatus === "available"
                                 ? "#065f46"
-                                : d.status === "claimed"
+                                : displayStatus === "claimed"
                                 ? "#1e40af"
-                                : d.status === "picked_up"
+                                : displayStatus === "picked_up"
                                 ? "#9a5414"
+                                : displayStatus === "expired"
+                                ? "#475569"
                                 : "#166534",
                             border: `1px solid ${
-                              d.status === "available"
+                              displayStatus === "available"
                                 ? "#a7f3d0"
-                                : d.status === "claimed"
+                                : displayStatus === "claimed"
                                 ? "#bfdbfe"
-                                : d.status === "picked_up"
+                                : displayStatus === "picked_up"
                                 ? "#fde68a"
+                                : displayStatus === "expired"
+                                ? "#cbd5e1"
                                 : "#bbf7d0"
                             }`,
                             textTransform: "capitalize",
                           }}
                         >
-                          {d.status === "available"
+                          {displayStatus === "available"
                             ? "🟢 Available"
-                            : d.status === "claimed"
+                            : displayStatus === "expired"
+                            ? "⌛ Expired"
+                            : displayStatus === "claimed"
                             ? "🔵 Claimed by Shelter"
-                            : d.status === "picked_up"
+                            : displayStatus === "picked_up"
                             ? "🚗 In Transit"
                             : "✅ Delivered"}
                         </span>
@@ -677,16 +826,73 @@ export default function DonorDashboard() {
                       <div style={{ fontSize: "0.78rem", color: "#4b5b53", marginTop: "4px" }}>
                         Expires: {new Date(d.expiry_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </div>
+                      {activeClaim?.handoff_pin && (d.status === "claimed" || d.status === "picked_up") && (
+                        <div
+                          style={{
+                            marginTop: "8px",
+                            padding: "7px 9px",
+                            background: "#ecfdf5",
+                            borderRadius: "8px",
+                            border: "1px solid #a7f3d0",
+                            fontSize: "0.78rem",
+                            color: "#065f46",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "6px",
+                          }}
+                        >
+                          <span>
+                            🔐 <strong>{t("donor.handoffPinTitle", "4-Digit Pickup Handoff PIN")}:</strong>{" "}
+                            <code style={{ fontSize: "0.92rem", fontWeight: 800, background: "#ffffff", padding: "1px 6px", borderRadius: "5px", border: "1px solid #a7f3d0" }}>
+                              {activeClaim.handoff_pin}
+                            </code>
+                            {activeClaim.pin_verified ? " ✅ Verified" : ""}
+                          </span>
+                          <a
+                            href={buildWhatsAppHandoffUrl({
+                              phone: contactPhone,
+                              foodType: d.food_type,
+                              quantity: d.quantity,
+                              unit: d.unit,
+                              lat: d.pickup_lat,
+                              lng: d.pickup_lng,
+                              address: appUser?.address,
+                              handoffPin: activeClaim.handoff_pin,
+                              dietaryType: d.dietary_type,
+                              foodCategory: d.food_category,
+                              partnerName: partnerLabel,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              background: "#16a34a",
+                              color: "#ffffff",
+                              textDecoration: "none",
+                              padding: "4px 9px",
+                              borderRadius: "6px",
+                              fontSize: "0.74rem",
+                              fontWeight: 700,
+                              alignSelf: "flex-start",
+                            }}
+                          >
+                            💬 {t("donor.coordinateWhatsapp", "Coordinate on WhatsApp")}
+                          </a>
+                        </div>
+                      )}
                     </div>
 
                     <div style={{ fontSize: "0.75rem", color: "#94a3b8", borderTop: "1px solid #e7e5df", paddingTop: "6px" }}>
                       Posted: {new Date(d.created_at).toLocaleDateString()}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
+
+          {/* AI Surplus Forecast (Relocated to Donor Dashboard) */}
+          {aiForecastBanner}
 
           {/* Safety, Packaging & Guidelines */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
@@ -793,7 +999,15 @@ export default function DonorDashboard() {
             </div>
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "1rem" }}>
-              {filteredDonations.map((d) => (
+              {filteredDonations.map((d) => {
+                const activeClaim = claimsByDonation[d.id];
+                const countdown = formatExpiryCountdown(d.expiry_time);
+                const isExpiredAvailable = d.status === "available" && countdown.expired;
+                const displayStatus = isExpiredAvailable ? "expired" : d.status;
+                const contactPhone = activeClaim?.volunteer?.phone || activeClaim?.ngo?.phone;
+                const partnerLabel =
+                  activeClaim?.volunteer?.name || activeClaim?.ngo?.org_name || activeClaim?.ngo?.name;
+                return (
                 <div
                   key={d.id}
                   style={{
@@ -813,18 +1027,42 @@ export default function DonorDashboard() {
                       <h4 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#14221b" }}>
                         {d.food_type}
                       </h4>
-                      <span style={styles.status(d.status)}>
-                        {d.status === "available" ? "🟢 Available" : d.status === "claimed" ? "🔵 Claimed" : d.status === "picked_up" ? "🟡 In Transit" : d.status === "delivered" ? "✅ Delivered" : d.status}
+                      <span style={styles.status(displayStatus)}>
+                        {displayStatus === "available"
+                          ? "🟢 Available"
+                          : displayStatus === "expired"
+                          ? "⌛ Expired"
+                          : displayStatus === "claimed"
+                          ? "🔵 Claimed"
+                          : displayStatus === "picked_up"
+                          ? "🟡 In Transit"
+                          : displayStatus === "delivered"
+                          ? "✅ Delivered"
+                          : displayStatus}
                       </span>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" }}>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginTop: "6px" }}>
                       <span style={{ fontSize: "1rem", fontWeight: 800, color: "#0d7a5f" }}>
                         📦 {d.quantity} {d.unit}
                       </span>
+                      {(d.food_category || d.dietary_type || d.storage_type) && (
+                        <span
+                          style={{
+                            fontSize: "0.75rem",
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: "999px",
+                            background: "#f3f0e8",
+                            color: "#4b5b53",
+                          }}
+                        >
+                          {[d.food_category, d.dietary_type, d.storage_type].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
                       <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>•</span>
-                      <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>
-                        ⏰ Expires: {new Date(d.expiry_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({new Date(d.expiry_time).toLocaleDateString()})
+                      <span style={{ fontSize: "0.8rem", color: countdown.urgent ? "#c26d1f" : "#4b5b53", fontWeight: countdown.urgent ? 700 : 500 }}>
+                        ⏰ {countdown.label}
                       </span>
                     </div>
 
@@ -845,26 +1083,78 @@ export default function DonorDashboard() {
                     )}
                   </div>
 
-                  <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "0.75rem", display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.8rem", color: "#475569" }}>
-                      <span>📍 Pickup: {d.pickup_lat != null ? Number(d.pickup_lat).toFixed(4) : "13.0827"}, {d.pickup_lng != null ? Number(d.pickup_lng).toFixed(4) : "80.2707"}</span>
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${d.pickup_lat ?? 13.0827},${d.pickup_lng ?? 80.2707}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                  <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "0.85rem", display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <span className="dash-mono" style={{ fontSize: "0.8rem", color: "#475569" }}>
+                      📍 Pickup: {d.pickup_lat != null ? Number(d.pickup_lat).toFixed(4) : "—"}, {d.pickup_lng != null ? Number(d.pickup_lng).toFixed(4) : "—"}
+                    </span>
+
+                    {activeClaim?.handoff_pin && (d.status === "claimed" || d.status === "picked_up") && (
+                      <div
                         style={{
-                          color: "#0d7a5f",
-                          textDecoration: "none",
-                          fontWeight: 700,
-                          fontSize: "0.75rem",
+                          padding: "10px 12px",
                           background: "#ecfdf5",
-                          padding: "3px 8px",
-                          borderRadius: "6px",
+                          borderRadius: "10px",
                           border: "1px solid #a7f3d0",
+                          fontSize: "0.84rem",
+                          color: "#065f46",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px",
+                          flexWrap: "wrap",
                         }}
                       >
-                        🗺️ Maps
+                        <span>
+                          🔐 <strong>{t("donor.handoffPinTitle", "4-Digit Pickup Handoff PIN")}:</strong>{" "}
+                          <code className="dash-mono" style={{ fontSize: "1rem", fontWeight: 700, background: "#ffffff", padding: "3px 9px", borderRadius: "6px", border: "1px solid #a7f3d0" }}>
+                            {activeClaim.handoff_pin}
+                          </code>
+                          {activeClaim.pin_verified ? " ✅ Verified" : ""}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="dash-utility-row">
+                      <a
+                        href={buildGoogleMapsDirectionsUrl(d.pickup_lat, d.pickup_lng)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="dash-btn"
+                        style={{
+                          color: "#0d7a5f",
+                          background: "#ecfdf5",
+                          border: "1.5px solid #a7f3d0",
+                        }}
+                      >
+                        🧭 {t("donor.navigateMaps", "Navigate via Google Maps")}
                       </a>
+                      {activeClaim?.handoff_pin && (d.status === "claimed" || d.status === "picked_up") && (
+                        <a
+                          href={buildWhatsAppHandoffUrl({
+                            phone: contactPhone,
+                            foodType: d.food_type,
+                            quantity: d.quantity,
+                            unit: d.unit,
+                            lat: d.pickup_lat,
+                            lng: d.pickup_lng,
+                            address: appUser?.address,
+                            handoffPin: activeClaim.handoff_pin,
+                            dietaryType: d.dietary_type,
+                            foodCategory: d.food_category,
+                            partnerName: partnerLabel,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dash-btn"
+                          style={{
+                            background: "#16a34a",
+                            color: "#ffffff",
+                            border: "none",
+                          }}
+                        >
+                          💬 {t("donor.coordinateWhatsapp", "Coordinate on WhatsApp")}
+                        </a>
+                      )}
                     </div>
 
                     {d.status === "claimed" && (
@@ -879,7 +1169,10 @@ export default function DonorDashboard() {
                           fontWeight: 600,
                         }}
                       >
-                        🤝 <strong>Claimed by NGO!</strong> Volunteer dispatch in progress.
+                        🤝 <strong>Claimed by {activeClaim?.ngo?.org_name || activeClaim?.ngo?.name || "NGO"}!</strong>{" "}
+                        {activeClaim?.volunteer?.name
+                          ? `Volunteer ${activeClaim.volunteer.name} assigned.`
+                          : "Pickup coordination underway."}
                       </div>
                     )}
 
@@ -895,7 +1188,7 @@ export default function DonorDashboard() {
                           fontWeight: 600,
                         }}
                       >
-                        🚗 <strong>In Transit:</strong> Volunteer picked up and is en route to shelter.
+                        🚗 <strong>In Transit:</strong> Picked up and en route to shelter.
                       </div>
                     )}
 
@@ -916,7 +1209,8 @@ export default function DonorDashboard() {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -953,47 +1247,7 @@ export default function DonorDashboard() {
             Fill in details of your surplus food. It will immediately appear on the live radar for nearby verified shelters to claim.
           </p>
 
-          {prediction && (
-            <div
-              style={{
-                background: "linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)",
-                border: "1px solid #a7f3d0",
-                borderRadius: "14px",
-                padding: "1rem 1.25rem",
-                marginBottom: "1.5rem",
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.4rem",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontWeight: 800, color: "#065f46", fontSize: "0.95rem" }}>
-                  🤖 {t("donor.aiForecastTitle")}
-                </span>
-                <span
-                  style={{
-                    fontSize: "0.75rem",
-                    padding: "3px 10px",
-                    borderRadius: "12px",
-                    background: prediction.model_status === "trained_prediction" ? "#dcfce7" : "#fef3c7",
-                    color: prediction.model_status === "trained_prediction" ? "#166534" : "#92400e",
-                    fontWeight: 700,
-                  }}
-                >
-                  {prediction.model_status === "trained_prediction" ? t("donor.personalizedModel") : t("donor.regionalBaseline")}
-                </span>
-              </div>
-              <p style={{ margin: "2px 0 0", fontSize: "0.9rem", color: "#334155" }}>
-                {t("donor.expectedSurplus")}{" "}
-                <strong style={{ color: "#0d7a5f", fontSize: "1.1rem" }}>
-                  ~{prediction.predicted_surplus_kg} kg
-                </strong>{" "}
-                <span style={{ fontSize: "0.8rem", color: "#4b5b53" }}>
-                  ({t("donor.confidence")} {Math.round(prediction.confidence * 100)}%)
-                </span>
-              </p>
-            </div>
-          )}
+          {aiForecastBanner && <div style={{ marginBottom: "1.5rem" }}>{aiForecastBanner}</div>}
 
           {/* Quick Categories Selection */}
           <div style={{ marginBottom: "1.25rem" }}>
@@ -1023,6 +1277,11 @@ export default function DonorDashboard() {
           </div>
 
           <form onSubmit={handleSubmit} style={styles.form}>
+            <p style={{ margin: "0 0 0.25rem", color: "#4b5b53", fontSize: "0.86rem", fontWeight: 600 }}>
+              ⚡ {t("donor.quickPostSubtitle", "Post surplus meals in under 30 seconds — with dietary tags & pickup window")}
+            </p>
+
+            {/* 1. Food Type, Category, Dietary & Storage */}
             <div style={styles.row}>
               <div style={styles.field}>
                 <label style={styles.label}>{t("donor.foodType")} *</label>
@@ -1036,11 +1295,103 @@ export default function DonorDashboard() {
                 />
               </div>
               <div style={styles.field}>
+                <label style={styles.label}>{t("donor.foodCategoryLabel", "Preparation Type")}</label>
+                <div className="dash-chip-group">
+                  {["Cooked", "Raw", "Packaged"].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className="dash-chip"
+                      onClick={() => setFoodCategory(cat)}
+                      style={{
+                        border: `1.5px solid ${foodCategory === cat ? "#0d7a5f" : "#cbd5e1"}`,
+                        background: foodCategory === cat ? "#ecfdf5" : "#ffffff",
+                        color: foodCategory === cat ? "#085c47" : "#475569",
+                      }}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div style={styles.row}>
+              <div style={styles.field}>
+                <label style={styles.label}>{t("donor.dietaryTypeLabel", "Dietary Type")}</label>
+                <div className="dash-chip-group">
+                  {["Veg", "Non-Veg", "Vegan"].map((diet) => (
+                    <button
+                      key={diet}
+                      type="button"
+                      className="dash-chip"
+                      onClick={() => setDietaryType(diet)}
+                      style={{
+                        border: `1.5px solid ${dietaryType === diet ? "#0d7a5f" : "#cbd5e1"}`,
+                        background: dietaryType === diet ? "#ecfdf5" : "#ffffff",
+                        color: dietaryType === diet ? "#085c47" : "#475569",
+                      }}
+                    >
+                      {diet === "Veg" ? "🥬 Veg" : diet === "Non-Veg" ? "🍗 Non-Veg" : "🌱 Vegan"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={styles.field}>
+                <label style={styles.label}>{t("donor.storageTypeLabel", "Storage / Temp")}</label>
+                <div className="dash-chip-group">
+                  {["Hot", "Chilled", "Ambient"].map((temp) => (
+                    <button
+                      key={temp}
+                      type="button"
+                      className="dash-chip"
+                      onClick={() => setStorageType(temp)}
+                      style={{
+                        border: `1.5px solid ${storageType === temp ? "#c26d1f" : "#cbd5e1"}`,
+                        background: storageType === temp ? "#fffbeb" : "#ffffff",
+                        color: storageType === temp ? "#9a5414" : "#475569",
+                      }}
+                    >
+                      {temp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Quantity + Simple Portion Presets */}
+            <div style={styles.row}>
+              <div style={styles.field}>
+                <label style={styles.label}>{t("donor.portionPresetLabel", "Quick Portion Presets")}</label>
+                <div className="dash-chip-group" style={{ marginBottom: "10px" }}>
+                  {[
+                    { label: "10–25 meals", qty: "20" },
+                    { label: "25–50 meals", qty: "40" },
+                    { label: "50–100+ meals", qty: "80" },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className="dash-chip"
+                      onClick={() => {
+                        setQuantity(preset.qty);
+                        setUnit("plates");
+                      }}
+                      style={{
+                        border: `1.5px solid ${quantity === preset.qty && unit === "plates" ? "#0d7a5f" : "#cbd5e1"}`,
+                        background: quantity === preset.qty && unit === "plates" ? "#ecfdf5" : "#faf8f4",
+                        color: quantity === preset.qty && unit === "plates" ? "#085c47" : "#334155",
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
                 <label style={styles.label}>{t("donor.quantity")} *</label>
                 <div style={{ display: "flex", gap: "0.5rem" }}>
                   <input
                     type="number"
-                    placeholder="10"
+                    placeholder="25"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
                     style={{ ...styles.input, flex: 1 }}
@@ -1051,29 +1402,57 @@ export default function DonorDashboard() {
                   <select
                     value={unit}
                     onChange={(e) => setUnit(e.target.value)}
-                    style={{ ...styles.input, width: "105px" }}
+                    style={{ ...styles.input, width: "110px" }}
                   >
-                    <option value="kg">kg</option>
-                    <option value="pieces">pieces</option>
-                    <option value="liters">liters</option>
                     <option value="plates">plates</option>
+                    <option value="kg">kg</option>
                     <option value="packets">packets</option>
                     <option value="boxes">boxes</option>
+                    <option value="pieces">pieces</option>
+                    <option value="liters">liters</option>
                   </select>
                 </div>
               </div>
-            </div>
 
-            <div style={styles.field}>
-              <label style={styles.label}>{t("donor.expiresHours")}</label>
-              <input
-                type="number"
-                value={expiryHours}
-                onChange={(e) => setExpiryHours(e.target.value)}
-                style={styles.input}
-                min="1"
-                max="72"
-              />
+              {/* 3. Safe Pickup Window Quick Chips */}
+              <div style={styles.field}>
+                <label style={styles.label}>{t("donor.pickupWindowLabel", "Safe Pickup Window")}</label>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                  {[
+                    { label: "Next 1 Hour", hrs: "1" },
+                    { label: "Next 2 Hours", hrs: "2" },
+                    { label: "Next 4 Hours", hrs: "4" },
+                    { label: "Until 11 PM", hrs: getHoursUntil11Pm() },
+                  ].map((win) => (
+                    <button
+                      key={win.label}
+                      type="button"
+                      onClick={() => setExpiryHours(win.hrs)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: "999px",
+                        border: `1px solid ${expiryHours === win.hrs ? "#c26d1f" : "#cbd5e1"}`,
+                        background: expiryHours === win.hrs ? "#fffbeb" : "#faf8f4",
+                        color: expiryHours === win.hrs ? "#9a5414" : "#334155",
+                        fontWeight: 700,
+                        fontSize: "0.8rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      ⏱️ {win.label}
+                    </button>
+                  ))}
+                </div>
+                <label style={styles.label}>{t("donor.expiresHours")}</label>
+                <input
+                  type="number"
+                  value={expiryHours}
+                  onChange={(e) => setExpiryHours(e.target.value)}
+                  style={styles.input}
+                  min="1"
+                  max="72"
+                />
+              </div>
             </div>
 
             <div style={styles.field}>
@@ -1166,7 +1545,28 @@ export default function DonorDashboard() {
             </div>
 
             <div style={styles.field}>
-              <label style={styles.label}>{t("donor.pickupLocation")}</label>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "6px" }}>
+                <label style={{ ...styles.label, marginBottom: 0 }}>
+                  {t("donor.pickupLocation")} {appUser?.address ? `(${appUser.address})` : ""}
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAutoDetect}
+                  disabled={detectingLocation}
+                  style={{
+                    background: "#ecfdf5",
+                    color: "#085c47",
+                    border: "1px solid #a7f3d0",
+                    borderRadius: "8px",
+                    padding: "5px 12px",
+                    fontSize: "0.8rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  📍 {detectingLocation ? t("common.loading") : t("donor.useCurrentGps", "Use Current GPS Location")}
+                </button>
+              </div>
               <LocationPicker
                 position={{ lat: pickupLat, lng: pickupLng }}
                 onPositionChange={(newLat, newLng) => {
@@ -1179,6 +1579,35 @@ export default function DonorDashboard() {
                 detecting={detectingLocation}
               />
             </div>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 12px",
+                borderRadius: "10px",
+                background: "#f0fdf4",
+                border: "1px solid #bbf7d0",
+                fontSize: "0.84rem",
+                fontWeight: 600,
+                color: "#14532d",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={hygieneConfirmed}
+                onChange={(e) => setHygieneConfirmed(e.target.checked)}
+                style={{ width: "16px", height: "16px", accentColor: "#0d7a5f" }}
+              />
+              <span>
+                {t(
+                  "donor.hygieneCheck",
+                  "I confirm this food is freshly prepared, unspoiled, and safe for consumption."
+                )}
+              </span>
+            </label>
 
             <button type="submit" style={styles.button} disabled={loading}>
               {loading ? t("donor.donating") : `🍽️ ${t("donor.donateButton")}`}

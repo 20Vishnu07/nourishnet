@@ -23,9 +23,11 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# Database
+# Database & local backups
 *.db
 *.sqlite3
+users_backup.json
+*.log
 
 # IDE
 .vscode/

@@ -6,6 +6,11 @@ import { useGeolocation } from "../../hooks/useGeolocation";
 import DonationMap, { type DonationMarker } from "../../components/Map/DonationMap";
 import LiveTrackingMap from "../../components/Map/LiveTrackingMap";
 import { useRealtimeUpdates } from "../../hooks/useRealtimeUpdates";
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildWhatsAppHandoffUrl,
+  formatExpiryCountdown,
+} from "../../utils/handoff";
 
 interface Donation extends DonationMarker {
   donor_id: number;
@@ -22,14 +27,49 @@ interface Claim {
   volunteer_lng?: number | null;
   volunteer_updated_at?: string | null;
   delivery_photo?: string | null;
+  handoff_pin?: string | null;
+  has_handoff_pin?: boolean;
+  pin_verified?: boolean;
   status: string;
   claimed_at: string;
-  donation?: Donation | null;
+  donation?: (Donation & {
+    donor?: {
+      id?: number;
+      name: string;
+      phone?: string | null;
+      address?: string | null;
+    } | null;
+  }) | null;
   volunteer?: {
     id: number;
     name: string;
     phone?: string | null;
   } | null;
+}
+
+interface RecurringDonorInsight {
+  donor_id: number;
+  donor_name: string;
+  donor_phone?: string | null;
+  donor_address?: string | null;
+  pickup_lat: number;
+  pickup_lng: number;
+  distance_km?: number | null;
+  food_type: string;
+  food_category?: string | null;
+  dietary_type?: string | null;
+  storage_type?: string | null;
+  typical_quantity: number;
+  unit: string;
+  day_of_week: number;
+  day_name: string;
+  consecutive_weeks: number;
+  total_occurrences: number;
+  confidence: number;
+  is_today: boolean;
+  is_upcoming_soon: boolean;
+  next_expected_date: string;
+  suggestion: string;
 }
 
 export default function NGODashboard() {
@@ -47,6 +87,7 @@ export default function NGODashboard() {
 
   const [donations, setDonations] = useState<Donation[]>([]);
   const [myClaims, setMyClaims] = useState<Claim[]>([]);
+  const [recurringInsights, setRecurringInsights] = useState<RecurringDonorInsight[]>([]);
   const [activeTab, setActiveTab] = useState<"overview" | "radar" | "claims">("overview");
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
   const [radiusKm, setRadiusKm] = useState(10);
@@ -57,58 +98,71 @@ export default function NGODashboard() {
   const [liveNotification, setLiveNotification] = useState<string | null>(null);
   const [expandedTrackingId, setExpandedTrackingId] = useState<number | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
+  const [pinInputs, setPinInputs] = useState<Record<number, string>>({});
   const [radarLat, setRadarLat] = useState(lat);
   const [radarLng, setRadarLng] = useState(lng);
   const [detectingLocation, setDetectingLocation] = useState(false);
   const manualRegionalRef = useRef(false);
   const manualCenterRef = useRef(false);
+  const showAllRegionalRef = useRef(showAllRegional);
 
   useEffect(() => {
     if (lat && lng && !manualCenterRef.current) {
       setRadarLat(lat);
       setRadarLng(lng);
       if (!manualRegionalRef.current) {
+        showAllRegionalRef.current = false;
         setShowAllRegional(false);
       }
     }
   }, [lat, lng]);
 
-  const loadNearby = useCallback(async (targetLat?: number, targetLng?: number, forceRegional?: boolean) => {
-    const isRegional = forceRegional !== undefined ? forceRegional : showAllRegional;
+  const loadNearby = useCallback(async (targetLat?: number, targetLng?: number, forceRegional?: boolean, silent: boolean = false) => {
+    const isRegional = forceRegional !== undefined ? forceRegional : showAllRegionalRef.current;
     const qLat = typeof targetLat === "number" ? targetLat : radarLat;
     const qLng = typeof targetLng === "number" ? targetLng : radarLng;
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       let result: Donation[] = [];
       if (isRegional || radiusKm >= 500) {
-        const raw = await apiFetch<Donation[]>("/donations/?status=available", { token });
-        result = raw.filter(d => d.status === "available");
+        const raw = await apiFetch<Donation[]>("/donations/?status=available&urgency_sort=true&exclude_expired=true", { token });
+        result = raw.filter((d) => d.status === "available" && !formatExpiryCountdown(d.expiry_time).expired);
       } else {
         const raw = await apiFetch<Donation[]>(
           `/donations/nearby?lat=${qLat}&lng=${qLng}&radius_km=${radiusKm}`,
           { token },
         );
-        result = raw.filter(d => d.status === "available");
+        result = raw.filter((d) => d.status === "available" && !formatExpiryCountdown(d.expiry_time).expired);
         // Smart fast detection: If local radius yielded 0 donations, automatically check regional surplus
         // so NGO instantly sees any active donations
         if (result.length === 0) {
-          const all = await apiFetch<Donation[]>("/donations/?status=available", { token });
-          const allFiltered = all.filter(d => d.status === "available");
+          const all = await apiFetch<Donation[]>("/donations/?status=available&urgency_sort=true&exclude_expired=true", { token });
+          const allFiltered = all.filter((d) => d.status === "available" && !formatExpiryCountdown(d.expiry_time).expired);
           if (allFiltered.length > 0) {
             result = allFiltered;
+            showAllRegionalRef.current = true;
             setShowAllRegional(true);
-            setLiveNotification("💡 Showing all active regional food surplus so you don't miss any meals!");
+            if (!silent) {
+              setLiveNotification("💡 Showing all active regional food surplus so you don't miss any meals!");
+            }
           }
         }
       }
+      result.sort((a, b) => new Date(a.expiry_time).getTime() - new Date(b.expiry_time).getTime());
       setDonations(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load donations");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Failed to load donations");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
-  }, [radarLat, radarLng, radiusKm, showAllRegional, token]);
+  }, [radarLat, radarLng, radiusKm, token]);
 
   const handleAutoDetectLocation = async () => {
     setDetectingLocation(true);
@@ -141,14 +195,34 @@ export default function NGODashboard() {
     }
   }, [appUser?.id, token]);
 
+  const loadRecurringInsights = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({ min_weeks: "2" });
+      if (typeof radarLat === "number" && !Number.isNaN(radarLat)) {
+        qs.set("lat", String(radarLat));
+      }
+      if (typeof radarLng === "number" && !Number.isNaN(radarLng)) {
+        qs.set("lng", String(radarLng));
+      }
+      const items = await apiFetch<RecurringDonorInsight[]>(
+        `/predictions/recurring/insights?${qs.toString()}`,
+        { token },
+      );
+      setRecurringInsights(Array.isArray(items) ? items : []);
+    } catch {
+      // Non-critical ML insights panel
+    }
+  }, [radarLat, radarLng, token]);
+
   const onNewDonation = useCallback((newDonation: { food_type: string; quantity: number; unit: string }) => {
     setLiveNotification(`🔔 Real-time: New donation available! "${newDonation.food_type}" (${newDonation.quantity} ${newDonation.unit})`);
-    loadNearby();
-  }, [loadNearby]);
+    loadNearby(undefined, undefined, undefined, true);
+    loadRecurringInsights();
+  }, [loadNearby, loadRecurringInsights]);
 
   const onClaimStatusUpdated = useCallback((updatedClaim: { id: number; status: string }) => {
     setLiveNotification(`🔔 Real-time: Claim #${updatedClaim.id} updated (${updatedClaim.status})`);
-    loadNearby();
+    loadNearby(undefined, undefined, undefined, true);
     loadMyClaims();
   }, [loadNearby, loadMyClaims]);
 
@@ -169,24 +243,28 @@ export default function NGODashboard() {
     );
   }, []);
 
+  const onPollFallback = useCallback(() => {
+    loadNearby(undefined, undefined, undefined, true);
+    loadMyClaims();
+  }, [loadNearby, loadMyClaims]);
+
   const { isConnected, isFallbackMode } = useRealtimeUpdates({
     onNewDonation,
     onClaimStatusUpdated,
     onVolunteerLocationUpdated,
-    onPollFallback: () => {
-      loadNearby();
-      loadMyClaims();
-    },
-    pollIntervalMs: 3000,
+    onPollFallback,
+    pollIntervalMs: 10000,
   });
 
   useEffect(() => {
     loadNearby();
     loadMyClaims();
+    loadRecurringInsights();
 
     const handleSync = () => {
-      loadNearby();
+      loadNearby(undefined, undefined, undefined, true);
       loadMyClaims();
+      loadRecurringInsights();
     };
     window.addEventListener("focus", handleSync);
     document.addEventListener("visibilitychange", handleSync);
@@ -194,7 +272,7 @@ export default function NGODashboard() {
       window.removeEventListener("focus", handleSync);
       document.removeEventListener("visibilitychange", handleSync);
     };
-  }, [loadNearby, loadMyClaims]);
+  }, [loadNearby, loadMyClaims, loadRecurringInsights]);
 
   const handleClaim = async (donation: Donation, requestVolunteerDelivery: boolean = false) => {
     setError(null);
@@ -240,9 +318,43 @@ export default function NGODashboard() {
     }
   };
 
-  const activeIncomingCount = myClaims.filter((c) => c.status !== "delivered").length;
+  const handleSelfPickupStatus = async (claim: Claim, newStatus: "picked_up" | "delivered") => {
+    setActionLoadingId(claim.id);
+    setError(null);
+    try {
+      const enteredPin = (pinInputs[claim.id] || "").trim();
+      const requiresPin = Boolean(claim.has_handoff_pin ?? claim.handoff_pin);
+      if (newStatus === "picked_up" && requiresPin && enteredPin.length !== 4) {
+        setError("Please enter the donor's 4-digit pickup handoff PIN before confirming.");
+        setActionLoadingId(null);
+        return;
+      }
+      await apiFetch(`/claims/${claim.id}/status`, {
+        method: "PATCH",
+        token,
+        body: {
+          status: newStatus,
+          ...(newStatus === "picked_up" && requiresPin
+            ? { handoff_pin: enteredPin, verify_pin: true }
+            : {}),
+        },
+      });
+      setClaimSuccess(`Claim #${claim.id} marked as ${newStatus.replace("_", " ")}!`);
+      await loadMyClaims();
+      await loadNearby();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update claim status");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const activeIncomingClaims = myClaims.filter((c) => c.status !== "delivered" && c.status !== "cancelled");
+  const activeIncomingCount = activeIncomingClaims.length;
   const completedClaimsCount = myClaims.filter((c) => c.status === "delivered").length;
-  const courierAssignedCount = myClaims.filter((c) => c.volunteer_id && c.status !== "delivered").length;
+  const courierAssignedCount = myClaims.filter(
+    (c) => c.volunteer_id && c.status !== "delivered" && c.status !== "cancelled"
+  ).length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -335,7 +447,9 @@ export default function NGODashboard() {
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>📡</div>
           <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#1d63b8" }}>{donations.length}</div>
-          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Surplus Lots in {radiusKm}km</div>
+          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>
+            {showAllRegional ? "Active Regional Surplus Lots" : `Surplus Lots in ${radiusKm}km`}
+          </div>
         </div>
         <div style={statsCardStyle}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>📦</div>
@@ -355,31 +469,14 @@ export default function NGODashboard() {
       </div>
 
       {/* 2. TAB CONTROLS */}
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          borderBottom: "2px solid #e7e5df",
-          paddingBottom: "4px",
-          overflowX: "auto",
-        }}
-      >
+      <div className="dash-tabs" role="tablist">
         <button
           onClick={() => setActiveTab("overview")}
+          className="dash-tab-btn"
           style={{
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "overview" ? "3px solid #1d63b8" : "3px solid transparent",
-            padding: "10px 18px",
-            fontSize: "0.95rem",
-            fontWeight: 700,
+            background: activeTab === "overview" ? "#eff6ff" : "transparent",
+            border: `1.5px solid ${activeTab === "overview" ? "#bfdbfe" : "transparent"}`,
             color: activeTab === "overview" ? "#1d63b8" : "#4b5b53",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
           }}
         >
           <span>🏠 Overview Homepage</span>
@@ -387,27 +484,19 @@ export default function NGODashboard() {
 
         <button
           onClick={() => setActiveTab("radar")}
+          className="dash-tab-btn"
           style={{
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "radar" ? "3px solid #1d63b8" : "3px solid transparent",
-            padding: "10px 18px",
-            fontSize: "0.95rem",
-            fontWeight: 700,
+            background: activeTab === "radar" ? "#eff6ff" : "transparent",
+            border: `1.5px solid ${activeTab === "radar" ? "#bfdbfe" : "transparent"}`,
             color: activeTab === "radar" ? "#1d63b8" : "#4b5b53",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
           }}
         >
           <span>📡 Available Surplus Radar</span>
           <span
+            className="dash-mono"
             style={{
               fontSize: "0.75rem",
-              background: activeTab === "radar" ? "#e0f2fe" : "#f1f5f9",
+              background: activeTab === "radar" ? "#dbeafe" : "#f1f5f9",
               color: activeTab === "radar" ? "#1d63b8" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
@@ -419,27 +508,19 @@ export default function NGODashboard() {
 
         <button
           onClick={() => setActiveTab("claims")}
+          className="dash-tab-btn"
           style={{
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "claims" ? "3px solid #1d63b8" : "3px solid transparent",
-            padding: "10px 18px",
-            fontSize: "0.95rem",
-            fontWeight: 700,
+            background: activeTab === "claims" ? "#eff6ff" : "transparent",
+            border: `1.5px solid ${activeTab === "claims" ? "#bfdbfe" : "transparent"}`,
             color: activeTab === "claims" ? "#1d63b8" : "#4b5b53",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
           }}
         >
           <span>📦 Incoming Deliveries & Claims</span>
           <span
+            className="dash-mono"
             style={{
               fontSize: "0.75rem",
-              background: activeTab === "claims" ? "#e0f2fe" : "#f1f5f9",
+              background: activeTab === "claims" ? "#dbeafe" : "#f1f5f9",
               color: activeTab === "claims" ? "#1d63b8" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
@@ -533,7 +614,7 @@ export default function NGODashboard() {
               )}
             </div>
 
-            {myClaims.filter((c) => c.status !== "delivered").length === 0 ? (
+            {activeIncomingClaims.length === 0 ? (
               <div style={{ textAlign: "center", padding: "2.5rem 1rem", background: "#faf8f4", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
                 <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>📡</div>
                 <h5 style={{ margin: "0 0 0.25rem", fontSize: "1rem", color: "#334155", fontWeight: 700 }}>No Incoming Deliveries Right Now</h5>
@@ -558,7 +639,7 @@ export default function NGODashboard() {
               </div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "1rem" }}>
-                {myClaims.filter((c) => c.status !== "delivered").slice(0, 4).map((claim) => (
+                {activeIncomingClaims.slice(0, 4).map((claim) => (
                   <div
                     key={claim.id}
                     style={{
@@ -738,6 +819,141 @@ export default function NGODashboard() {
             />
           </div>
 
+          {/* ML Recurring Regular Donor Suggestions */}
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "1.5rem", border: "1px solid #e7e5df", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "12px" }}>
+              <div>
+                <h4 className="dash-partition-title" style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#14221b" }}>
+                  🔮 {t("ngo.recurringTitle", "Predicted Regular Donors (Weekly Pattern AI)")}
+                </h4>
+                <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "#4b5b53" }}>
+                  {t(
+                    "ngo.recurringSubtitle",
+                    "Detected donors who consistently donate on the same weekday for 2+ consecutive weeks."
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dash-btn"
+                onClick={loadRecurringInsights}
+                style={{
+                  background: "#eff6ff",
+                  color: "#1d63b8",
+                  border: "1.5px solid #bfdbfe",
+                }}
+              >
+                🔄 {t("common.refresh", "Refresh")}
+              </button>
+            </div>
+
+            {recurringInsights.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "1.75rem 1rem", background: "#faf8f4", borderRadius: "12px", border: "1px dashed #cbd5e1", color: "#4b5b53", fontSize: "0.86rem" }}>
+                {t(
+                  "ngo.recurringEmpty",
+                  "No 2+ week recurring weekday donation streaks detected in your database yet. As regular kitchens donate consistently (e.g. every Sunday), predictions appear here automatically."
+                )}
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "1rem" }}>
+                {recurringInsights.map((item) => (
+                  <div
+                    key={`${item.donor_id}-${item.food_type}-${item.day_of_week}`}
+                    style={{
+                      border: `1.5px solid ${item.is_today || item.is_upcoming_soon ? "#bfdbfe" : "#e7e5df"}`,
+                      background: item.is_today ? "#eff6ff" : "#faf8f4",
+                      borderRadius: "14px",
+                      padding: "1.15rem",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      gap: "10px",
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", marginBottom: "6px" }}>
+                        <strong className="dash-partition-title" style={{ fontSize: "1.02rem", color: "#14221b" }}>
+                          🏪 {item.donor_name}
+                        </strong>
+                        <span
+                          className="dash-mono"
+                          style={{
+                            fontSize: "0.74rem",
+                            fontWeight: 700,
+                            padding: "3px 9px",
+                            borderRadius: "999px",
+                            background: item.is_today ? "#1d63b8" : "#fef3c7",
+                            color: item.is_today ? "#ffffff" : "#9a5414",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          🔥 {item.consecutive_weeks}w {item.day_name}
+                        </span>
+                      </div>
+
+                      <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "#0d7a5f", marginBottom: "4px" }}>
+                        🍲 ~{item.typical_quantity} {item.unit} · {item.food_type}
+                        {item.distance_km != null && (
+                          <span className="dash-mono" style={{ color: "#4b5b53", fontWeight: 600, marginLeft: "8px", fontSize: "0.78rem" }}>
+                            ({item.distance_km} km)
+                          </span>
+                        )}
+                      </div>
+
+                      <p style={{ margin: "6px 0 0", fontSize: "0.84rem", color: "#334155", lineHeight: 1.5 }}>
+                        {item.suggestion}
+                      </p>
+
+                      <div className="dash-mono" style={{ marginTop: "6px", fontSize: "0.75rem", color: "#4b5b53", fontWeight: 600 }}>
+                        {Math.round(item.confidence * 100)}% pattern confidence · Expected {item.is_today ? "Today" : item.next_expected_date}
+                      </div>
+                    </div>
+
+                    <div className="dash-utility-row">
+                      <a
+                        href={buildGoogleMapsDirectionsUrl(item.pickup_lat, item.pickup_lng)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="dash-btn"
+                        style={{
+                          background: "#ffffff",
+                          color: "#1d63b8",
+                          border: "1.5px solid #bfdbfe",
+                        }}
+                      >
+                        🧭 {t("ngo.navigateMaps", "Maps")}
+                      </a>
+                      <a
+                        href={buildWhatsAppHandoffUrl({
+                          phone: item.donor_phone,
+                          foodType: item.food_type,
+                          quantity: item.typical_quantity,
+                          unit: item.unit,
+                          lat: item.pickup_lat,
+                          lng: item.pickup_lng,
+                          address: item.donor_address,
+                          dietaryType: item.dietary_type,
+                          foodCategory: item.food_category,
+                          partnerName: item.donor_name,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="dash-btn"
+                        style={{
+                          background: "#16a34a",
+                          color: "#ffffff",
+                          border: "none",
+                        }}
+                      >
+                        💬 {t("ngo.coordinateWhatsapp", "Coordinate on WhatsApp")}
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Shelter Operations & Food Safety Guidelines */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
             <div style={{ background: "#ffffff", borderRadius: "14px", padding: "1.25rem", border: "1px solid #e7e5df" }}>
@@ -807,10 +1023,12 @@ export default function NGODashboard() {
                 const val = Number(e.target.value);
                 if (val >= 500) {
                   manualRegionalRef.current = true;
+                  showAllRegionalRef.current = true;
                   setShowAllRegional(true);
                   loadNearby(radarLat, radarLng, true);
                 } else {
                   manualRegionalRef.current = false;
+                  showAllRegionalRef.current = false;
                   setShowAllRegional(false);
                   setRadiusKm(val);
                   loadNearby(radarLat, radarLng, false);
@@ -843,37 +1061,30 @@ export default function NGODashboard() {
           </span>
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+        <div className="dash-btn-row">
           <button
             type="button"
+            className="dash-btn"
             onClick={handleAutoDetectLocation}
             disabled={detectingLocation || loading}
             style={{
-              ...styles.refreshBtn,
-              background: detectingLocation ? "#94a3b8" : isGpsPrecise ? "#0d7a5f" : "#1d63b8",
-              color: "#ffffff",
-              border: "none",
-              fontWeight: 700,
+              background: detectingLocation ? "#94a3b8" : isGpsPrecise ? "#0d7a5f" : "#ffffff",
+              color: isGpsPrecise || detectingLocation ? "#ffffff" : "#1d63b8",
+              border: isGpsPrecise || detectingLocation ? "none" : "1.5px solid #bfdbfe",
               cursor: detectingLocation ? "not-allowed" : "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
             }}
             title="Acquire highest accuracy GPS satellite/device fix"
           >
             {detectingLocation ? "⏳ Locking GPS..." : isGpsPrecise ? "🎯 GPS Locked ✓" : "🎯 Lock Exact Live GPS"}
           </button>
           <button
+            type="button"
+            className="dash-btn"
             onClick={() => loadNearby()}
             style={{
-              ...styles.refreshBtn,
               background: "#1d63b8",
               color: "#ffffff",
               border: "none",
-              fontWeight: 700,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
             }}
             disabled={loading || detectingLocation}
           >
@@ -902,6 +1113,7 @@ export default function NGODashboard() {
             type="button"
             onClick={() => {
               manualRegionalRef.current = false;
+              showAllRegionalRef.current = false;
               setShowAllRegional(false);
               loadNearby(radarLat, radarLng, false);
             }}
@@ -921,23 +1133,159 @@ export default function NGODashboard() {
         </div>
       )}
 
-      <DonationMap
-        center={{ lat: radarLat, lng: radarLng }}
-        donations={donations}
-        onDonationClick={(d) => setSelectedDonation(d as Donation)}
-        onCenterChange={(newLat, newLng) => {
-          manualCenterRef.current = true;
-          setRadarLat(newLat);
-          setRadarLng(newLng);
-          loadNearby(newLat, newLng);
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+          gap: "1.25rem",
+          alignItems: "start",
         }}
-        onDetectLocation={handleAutoDetectLocation}
-        detecting={detectingLocation}
-      />
+      >
+        {/* Left: Interactive Leaflet Radar Map */}
+        <div>
+          <DonationMap
+            center={{ lat: radarLat, lng: radarLng }}
+            donations={donations}
+            onDonationClick={(d) => setSelectedDonation(d as Donation)}
+            onCenterChange={(newLat, newLng) => {
+              manualCenterRef.current = true;
+              setRadarLat(newLat);
+              setRadarLng(newLng);
+              loadNearby(newLat, newLng);
+            }}
+            onDetectLocation={handleAutoDetectLocation}
+            detecting={detectingLocation}
+          />
+          <p style={styles.count}>
+            {showAllRegional
+              ? `${donations.length} Active Regional Surplus ${donations.length === 1 ? "Lot" : "Lots"}`
+              : t("ngo.foundWithin", { count: donations.length, radius: radiusKm })}
+          </p>
+        </div>
 
-      <p style={styles.count}>
-        {t("ngo.foundWithin", { count: donations.length, radius: radiusKm })}
-      </p>
+        {/* Right: Urgency-Sorted Live Feed */}
+        <div
+          style={{
+            background: "#ffffff",
+            borderRadius: "14px",
+            border: "1px solid #e7e5df",
+            padding: "1rem",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.04)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "6px" }}>
+            <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#14221b" }}>
+              ⚡ {t("ngo.availableDonations")} ({donations.length})
+            </h3>
+            <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "#c26d1f", background: "#fffbeb", padding: "3px 9px", borderRadius: "999px", border: "1px solid #fde68a" }}>
+              ⏰ {t("ngo.urgencySortedNote", "Sorted by soonest expiry")}
+            </span>
+          </div>
+
+          {donations.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "2rem 1rem", background: "#faf8f4", borderRadius: "10px", color: "#4b5b53", fontSize: "0.88rem" }}>
+              {t("ngo.noDonationsInArea")}
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", maxHeight: "430px", overflowY: "auto", paddingRight: "2px" }}>
+              {donations.map((d) => {
+                const countdown = formatExpiryCountdown(d.expiry_time);
+                const isSelected = selectedDonation?.id === d.id;
+                return (
+                  <div
+                    key={d.id}
+                    onClick={() => setSelectedDonation(d)}
+                    style={{
+                      border: `1.5px solid ${isSelected ? "#1d63b8" : countdown.urgent ? "#fde68a" : "#e7e5df"}`,
+                      background: isSelected ? "#eff6ff" : "#faf8f4",
+                      borderRadius: "12px",
+                      padding: "0.85rem",
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "0.5rem",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+                      <div>
+                        <strong style={{ fontSize: "0.98rem", color: "#14221b" }}>🍲 {d.food_type}</strong>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#1d63b8", marginTop: "2px" }}>
+                          {d.quantity} {d.unit}
+                          {(d.food_category || d.dietary_type || d.storage_type) && (
+                            <span style={{ color: "#4b5b53", fontWeight: 600, marginLeft: "6px", fontSize: "0.78rem" }}>
+                              · {[d.food_category, d.dietary_type, d.storage_type].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: "0.74rem",
+                          fontWeight: 800,
+                          padding: "3px 8px",
+                          borderRadius: "999px",
+                          background: countdown.urgent ? "#fef3c7" : "#ecfdf5",
+                          color: countdown.urgent ? "#9a5414" : "#085c47",
+                          border: `1px solid ${countdown.urgent ? "#fde68a" : "#a7f3d0"}`,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        ⏰ {countdown.label}
+                      </span>
+                    </div>
+
+                    <div
+                      className="dash-btn-row"
+                      style={{ marginTop: "6px" }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="dash-btn"
+                        onClick={() => handleClaim(d, false)}
+                        style={{
+                          background: "#1d63b8",
+                          color: "#ffffff",
+                          border: "none",
+                        }}
+                      >
+                        📋 {t("ngo.claimSelfPickup", "Claim & Self-Pickup")}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn"
+                        onClick={() => handleClaim(d, true)}
+                        style={{
+                          background: "#c26d1f",
+                          color: "#ffffff",
+                          border: "none",
+                        }}
+                      >
+                        🚗 {t("ngo.claimRequestVolunteer", "Claim & Request Volunteer")}
+                      </button>
+                    </div>
+                    <div className="dash-utility-row" onClick={(e) => e.stopPropagation()}>
+                      <a
+                        href={buildGoogleMapsDirectionsUrl(d.pickup_lat, d.pickup_lng)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="dash-btn"
+                        style={{
+                          background: "#ffffff",
+                          color: "#1d63b8",
+                          border: "1.5px solid #bfdbfe",
+                        }}
+                      >
+                        🧭 {t("ngo.navigateMaps", "Navigate via Google Maps")}
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
 
       {selectedDonation && (
         <div style={styles.detail}>
@@ -1090,57 +1438,6 @@ export default function NGODashboard() {
         </div>
       )}
 
-      {/* AVAILABLE DONATIONS LIST */}
-      {donations.length > 0 && (
-        <>
-          <h3 style={{ marginTop: "1.75rem" }}>{t("ngo.availableDonations")}</h3>
-          <div style={styles.list}>
-            {donations.map((d) => (
-              <div
-                key={d.id}
-                style={styles.card}
-                onClick={() => setSelectedDonation(d)}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  {d.image_url && (
-                    <img
-                      src={d.image_url}
-                      alt="Food packaging"
-                      style={{
-                        width: "48px",
-                        height: "48px",
-                        borderRadius: "8px",
-                        objectFit: "cover",
-                        border: "1px solid #cbd5e1",
-                        flexShrink: 0,
-                      }}
-                    />
-                  )}
-                  <div>
-                    <strong>🍲 {d.food_type}</strong>
-                    {d.donor && (
-                      <span style={{ fontSize: "0.8rem", color: "#4b5b53", marginLeft: "8px" }}>
-                        by {d.donor.name}
-                      </span>
-                    )}
-                    {d.image_url && (
-                      <div style={{ fontSize: "0.72rem", color: "#0d7a5f", fontWeight: 600 }}>
-                        📸 Photo attached
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <span style={styles.qty}>
-                  {d.quantity} {d.unit}
-                </span>
-                <span style={styles.expiry}>
-                  ⏰ {new Date(d.expiry_time).toLocaleString()}
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
       </div>
       )}
 
@@ -1252,26 +1549,60 @@ export default function NGODashboard() {
                         )}
                       </div>
                     )}
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                      <span>📍 <strong>{t("ngo.pickupCoordinates")}:</strong> {donation.pickup_lat?.toFixed(4) ?? 'N/A'}, {donation.pickup_lng?.toFixed(4) ?? 'N/A'}</span>
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${donation.pickup_lat},${donation.pickup_lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          color: "#1d63b8",
-                          textDecoration: "none",
-                          fontWeight: 600,
-                          fontSize: "0.8rem",
-                          padding: "2px 8px",
-                          borderRadius: "6px",
-                          background: "#e0f2fe",
-                          border: "1px solid #bae6fd",
-                        }}
-                      >
-                        🗺️ Google Maps
-                      </a>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "6px" }}>
+                      <span className="dash-mono" style={{ fontSize: "0.84rem" }}>
+                        📍 <strong>{t("ngo.pickupCoordinates")}:</strong> {donation.pickup_lat?.toFixed(4) ?? 'N/A'}, {donation.pickup_lng?.toFixed(4) ?? 'N/A'}
+                      </span>
+                      <div className="dash-utility-row" style={{ borderTop: "none", paddingTop: 0, marginTop: 0 }}>
+                        <a
+                          href={buildGoogleMapsDirectionsUrl(donation.pickup_lat, donation.pickup_lng)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dash-btn"
+                          style={{
+                            color: "#1d63b8",
+                            background: "#eff6ff",
+                            border: "1.5px solid #bfdbfe",
+                          }}
+                        >
+                          🧭 {t("ngo.navigateMaps", "Navigate via Google Maps")}
+                        </a>
+                        <a
+                          href={buildWhatsAppHandoffUrl({
+                            phone: claim.volunteer?.phone || donation.donor?.phone,
+                            foodType: donation.food_type,
+                            quantity: donation.quantity,
+                            unit: donation.unit,
+                            lat: donation.pickup_lat,
+                            lng: donation.pickup_lng,
+                            address: donation.donor?.address,
+                            handoffPin: claim.handoff_pin,
+                            dietaryType: donation.dietary_type,
+                            foodCategory: donation.food_category,
+                            partnerName: claim.volunteer?.name || donation.donor?.name,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dash-btn"
+                          style={{
+                            color: "#ffffff",
+                            background: "#16a34a",
+                            border: "none",
+                          }}
+                        >
+                          💬 {t("ngo.coordinateWhatsapp", "Coordinate on WhatsApp")}
+                        </a>
+                      </div>
                     </div>
+                    {claim.handoff_pin && (
+                      <div style={{ fontSize: "0.86rem", color: "#065f46", fontWeight: 600, marginTop: "4px" }}>
+                        🔐 <strong>4-Digit Pickup PIN:</strong>{" "}
+                        <code className="dash-mono" style={{ background: "#ecfdf5", padding: "3px 9px", borderRadius: "6px", border: "1px solid #a7f3d0", fontWeight: 700, fontSize: "0.96rem" }}>
+                          {claim.handoff_pin}
+                        </code>
+                        {claim.pin_verified ? " ✅ Verified" : ""}
+                      </div>
+                    )}
                     {donation.image_url && (
                       <div style={{ marginTop: "0.4rem", display: "flex", alignItems: "center", gap: "10px" }}>
                         <img
@@ -1388,12 +1719,7 @@ export default function NGODashboard() {
                                     phone: claim.volunteer?.phone || undefined,
                                     updatedAt: claim.volunteer_updated_at,
                                   }
-                                : {
-                                    lat: donation.pickup_lat + 0.002,
-                                    lng: donation.pickup_lng + 0.002,
-                                    name: claim.volunteer?.name,
-                                    phone: claim.volunteer?.phone || undefined,
-                                  }
+                                : undefined
                             }
                             status={claim.status}
                             height="320px"
@@ -1427,29 +1753,102 @@ export default function NGODashboard() {
                       </button>
                     </div>
                   ) : (
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                      <span style={{ fontSize: "0.82rem", color: "#4b5b53" }}>
-                        Need help picking up this food?
-                      </span>
-                      <button
-                        onClick={() => handleToggleVolunteerRequest(claim.id, true)}
-                        disabled={actionLoadingId === claim.id}
-                        style={{
-                          background: "#c26d1f",
-                          color: "#ffffff",
-                          border: "none",
-                          borderRadius: "6px",
-                          padding: "5px 12px",
-                          fontSize: "0.8rem",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "4px",
-                        }}
-                      >
-                        🚗 Request Volunteer Delivery
-                      </button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                      {claim.status !== "delivered" && claim.status !== "cancelled" && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                          {claim.status === "pending" && (
+                            <>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                {Boolean(claim.has_handoff_pin ?? claim.handoff_pin) && (
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={4}
+                                    placeholder={t("ngo.enterHandoffPin", "Enter Donor's 4-Digit PIN")}
+                                    value={pinInputs[claim.id] || ""}
+                                    onChange={(e) =>
+                                      setPinInputs((prev) => ({
+                                        ...prev,
+                                        [claim.id]: e.target.value.replace(/\D/g, "").slice(0, 4),
+                                      }))
+                                    }
+                                    style={{
+                                      width: "175px",
+                                      padding: "6px 10px",
+                                      borderRadius: "7px",
+                                      border: "1px solid #cbd5e1",
+                                      fontSize: "0.82rem",
+                                      fontWeight: 700,
+                                    }}
+                                  />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelfPickupStatus(claim, "picked_up")}
+                                  disabled={actionLoadingId === claim.id}
+                                  style={{
+                                    background: "#0d7a5f",
+                                    color: "#ffffff",
+                                    border: "none",
+                                    borderRadius: "7px",
+                                    padding: "6px 12px",
+                                    fontSize: "0.8rem",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  ✅ Confirm Self-Pickup
+                                </button>
+                              </div>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                                <span style={{ fontSize: "0.82rem", color: "#4b5b53" }}>
+                                  Need help picking up this food?
+                                </span>
+                                <button
+                                  onClick={() => handleToggleVolunteerRequest(claim.id, true)}
+                                  disabled={actionLoadingId === claim.id}
+                                  style={{
+                                    background: "#c26d1f",
+                                    color: "#ffffff",
+                                    border: "none",
+                                    borderRadius: "6px",
+                                    padding: "5px 12px",
+                                    fontSize: "0.8rem",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px",
+                                  }}
+                                >
+                                  🚗 Request Volunteer Delivery
+                                </button>
+                              </div>
+                            </>
+                          )}
+                          {claim.status === "picked_up" && (
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                              <button
+                                type="button"
+                                onClick={() => handleSelfPickupStatus(claim, "delivered")}
+                                disabled={actionLoadingId === claim.id}
+                                style={{
+                                  background: "#1d63b8",
+                                  color: "#ffffff",
+                                  border: "none",
+                                  borderRadius: "7px",
+                                  padding: "6px 12px",
+                                  fontSize: "0.8rem",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                🏁 Mark Shelter Received
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

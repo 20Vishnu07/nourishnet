@@ -8,12 +8,33 @@ const landingContent = JSON.parse(
 const english = JSON.parse(
   readFileSync(new URL("../src/locales/en.json", import.meta.url), "utf8"),
 );
+const tamil = JSON.parse(
+  readFileSync(new URL("../src/locales/ta.json", import.meta.url), "utf8"),
+);
+const hindi = JSON.parse(
+  readFileSync(new URL("../src/locales/hi.json", import.meta.url), "utf8"),
+);
+const kannada = JSON.parse(
+  readFileSync(new URL("../src/locales/kn.json", import.meta.url), "utf8"),
+);
 const landingPage = readFileSync(
   new URL("../src/pages/LandingPage.tsx", import.meta.url),
   "utf8",
 );
 const loginPage = readFileSync(
   new URL("../src/pages/LoginPage.tsx", import.meta.url),
+  "utf8",
+);
+const publicSurplusMap = readFileSync(
+  new URL("../src/components/Map/PublicSurplusMap.tsx", import.meta.url),
+  "utf8",
+);
+const ngoDashboard = readFileSync(
+  new URL("../src/pages/ngo/NGODashboard.tsx", import.meta.url),
+  "utf8",
+);
+const volunteerDashboard = readFileSync(
+  new URL("../src/pages/volunteer/VolunteerDashboard.tsx", import.meta.url),
   "utf8",
 );
 
@@ -45,23 +66,90 @@ test("landing content references keys present in the translation catalog", () =>
     ]),
   ];
 
-  for (const key of contentKeys) {
-    const [namespace, translationKey] = key.split(".");
-    assert.ok(
-      namespace in english && translationKey in english[namespace],
-      `Missing translation: ${key}`,
-    );
+  const locales = [
+    ["en", english],
+    ["ta", tamil],
+    ["hi", hindi],
+    ["kn", kannada],
+  ];
+
+  for (const [lang, catalog] of locales) {
+    for (const key of contentKeys) {
+      const [namespace, translationKey] = key.split(".");
+      assert.ok(
+        namespace in catalog && translationKey in catalog[namespace],
+        `Missing ${lang} translation: ${key}`,
+      );
+    }
   }
 });
 
-test("community gallery is presented as illustrative, not measured impact", () => {
+test("landing page exposes live map preview, counters, and food-safety showcase without disclaimers", () => {
   assert.equal(landingContent.useCases.length, 4);
-  assert.match(english.landing.impactShowcaseSubtitle, /illustrative/i);
-  assert.match(english.landing.impactShowcaseSubtitle, /not measured/i);
+  assert.doesNotMatch(english.landing.impactShowcaseSubtitle, /illustrative|not measured/i);
+  assert.ok(
+    landingContent.useCases.some((u) => u.titleKey === "landing.gallerySafety"),
+  );
+  assert.ok(landingPage.includes("PublicSurplusMap"));
+  assert.ok(landingPage.includes("/donations/public-preview"));
+  assert.ok(landingPage.includes("/donations/public-stats"));
   assert.equal("impactMetrics" in landingContent, false);
 });
 
 test("landing and login pages do not offer demo-login shortcuts", () => {
   const source = `${landingPage}\n${loginPage}`;
   assert.doesNotMatch(source, /handleQuickDemo|quickDemoLogin|Instant Evaluation Shortcuts|Demo Donor/i);
+});
+
+test("landing page renders exact database stats and public surplus map filters expired pins with empty-state invite", () => {
+  for (const field of [
+    "meals_rescued",
+    "kg_saved",
+    "available_now",
+    "active_ngos",
+    "active_volunteers",
+  ]) {
+    assert.ok(
+      landingPage.includes(`stats.${field}.toLocaleString()`),
+      `LandingPage should render raw ${field}.toLocaleString() without fabricated minimums`,
+    );
+  }
+
+  assert.match(publicSurplusMap, /const visiblePins = useMemo/);
+  assert.match(
+    publicSurplusMap,
+    /p\.status === "available" && formatExpiryCountdown\(p\.expiry_time\)\.expired/,
+  );
+  assert.match(
+    publicSurplusMap,
+    /className="public-map-empty-overlay"[\s\S]*?<Link to="\/login\?mode=signup&role=donor"/,
+  );
+});
+
+test("NGO and Volunteer pickup flows enforce 4-digit handoff PIN via has_handoff_pin without leaking PIN in volunteer WhatsApp links", () => {
+  for (const [name, source] of [
+    ["NGODashboard", ngoDashboard],
+    ["VolunteerDashboard", volunteerDashboard],
+  ]) {
+    assert.match(
+      source,
+      /has_handoff_pin\s*\?\?\s*claim\.handoff_pin/,
+      `${name} should check has_handoff_pin ?? claim.handoff_pin`,
+    );
+    assert.match(
+      source,
+      /verify_pin:\s*true/,
+      `${name} should send verify_pin: true when confirming picked_up`,
+    );
+  }
+
+  const volunteerWhatsappMatch = volunteerDashboard.match(
+    /buildWhatsAppHandoffUrl\(\{[\s\S]*?\}\)/,
+  );
+  assert.ok(volunteerWhatsappMatch, "VolunteerDashboard should call buildWhatsAppHandoffUrl");
+  assert.doesNotMatch(
+    volunteerWhatsappMatch[0],
+    /handoffPin|handoff_pin/,
+    "VolunteerDashboard WhatsApp handoff link must not leak handoff_pin",
+  );
 });

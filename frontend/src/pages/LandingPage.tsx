@@ -1,11 +1,66 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import NourishNetLogo from "../components/NourishNetLogo";
+import PublicSurplusMap, { type PublicSurplusPin } from "../components/Map/PublicSurplusMap";
+import { apiFetch } from "../config/api";
 import content from "./landing-content.json";
 import "./LandingPage.css";
 
+interface PublicStats {
+  meals_rescued: number;
+  kg_saved: number;
+  available_now: number;
+  active_ngos: number;
+  active_volunteers: number;
+  partner_kitchens: number;
+  total_donations: number;
+}
+
 export default function LandingPage() {
   const { t } = useTranslation();
+  const [publicPins, setPublicPins] = useState<PublicSurplusPin[]>([]);
+  const [stats, setStats] = useState<PublicStats | null>(null);
+  const [loadingLive, setLoadingLive] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const loadPublicLive = (allowRetry: boolean) => {
+      Promise.allSettled([
+        apiFetch<PublicSurplusPin[]>("/donations/public-preview"),
+        apiFetch<PublicStats>("/donations/public-stats"),
+      ])
+        .then(([pinsRes, statsRes]) => {
+          if (!active) return;
+          const pinsOk = pinsRes.status === "fulfilled" && Array.isArray(pinsRes.value);
+          const statsOk = statsRes.status === "fulfilled" && Boolean(statsRes.value);
+          if (pinsOk) {
+            setPublicPins(pinsRes.value);
+          }
+          if (statsOk) {
+            setStats(statsRes.value);
+          }
+          if (allowRetry && (!pinsOk || !statsOk)) {
+            retryTimer = setTimeout(() => {
+              if (active) loadPublicLive(false);
+            }, 4500);
+          }
+        })
+        .finally(() => {
+          if (active) setLoadingLive(false);
+        });
+    };
+
+    loadPublicLive(true);
+
+    return () => {
+      active = false;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, []);
 
   return (
     <div className="landing-page" id="top">
@@ -17,7 +72,7 @@ export default function LandingPage() {
         <div className="landing-header__inner">
           <Link className="landing-brand" to="/" aria-label={`${t("common.appName")} home`}>
             <span className="landing-brand__mark" aria-hidden="true">
-              🌱
+              <NourishNetLogo size={42} />
             </span>
             <span className="landing-brand__copy">
               <span className="landing-brand__name">
@@ -28,6 +83,7 @@ export default function LandingPage() {
           </Link>
 
           <nav className="landing-nav" aria-label={t("landing.navLabel")}>
+            <a href="#live-map">{t("landing.navLiveMap", "Live Map")}</a>
             <a href="#roles">{t("landing.navRoles")}</a>
             <a href="#how-it-works">{t("landing.navProcess")}</a>
             <a href="#community">{t("landing.navExamples")}</a>
@@ -68,20 +124,18 @@ export default function LandingPage() {
                 >
                   {t("landing.donateFoodBtn")}
                 </Link>
-                <a className="landing-button landing-button--outline landing-button--large" href="#roles">
-                  {t("landing.rolesTitle")}
+                <a className="landing-hero__secondary-link" href="#live-map">
+                  {t("landing.navLiveMap", "View Live Surplus Map")} ↓
                 </a>
               </div>
-              <ul className="landing-role-links" aria-label={t("landing.signUpByRole")}>
-                {content.roles.map((role) => (
-                  <li key={role.role}>
-                    <Link to={role.signUpPath}>
-                      <span aria-hidden="true">{role.icon}</span>
-                      {t(role.labelKey)} · {t("auth.signUp")}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <p className="landing-hero__join-line">
+                {t("landing.joinNgoOrVolunteerPrompt", "Are you an NGO or Volunteer?")}{" "}
+                <a href="#roles">{t("landing.joinNgoOrVolunteerLink", "Join here")}</a>
+                {" · "}
+                <Link to="/login?mode=signup&role=ngo">{t("auth.ngoRole")}</Link>
+                {" · "}
+                <Link to="/login?mode=signup&role=volunteer">{t("auth.volunteerRole")}</Link>
+              </p>
             </div>
 
             <div className="landing-hero__visual">
@@ -105,6 +159,55 @@ export default function LandingPage() {
               </p>
             </div>
           </div>
+        </section>
+
+        <section
+          className="landing-live-counters"
+          aria-label={t("landing.liveCountersTitle", "Live Community Rescue Stats")}
+        >
+          <div className="landing-live-counters__inner">
+            <div className="landing-counter-item">
+              <strong>{stats ? stats.meals_rescued.toLocaleString() : "—"}</strong>
+              <span>{t("landing.statMealsRescued", "Meals Rescued")}</span>
+            </div>
+            <div className="landing-counter-item">
+              <strong>{stats ? stats.kg_saved.toLocaleString() : "—"}</strong>
+              <span>{t("landing.statKgSaved", "Kg Food Saved")}</span>
+            </div>
+            <div className="landing-counter-item">
+              <strong>{stats ? stats.available_now.toLocaleString() : "—"}</strong>
+              <span>{t("landing.statAvailableNow", "Live Drops Now")}</span>
+            </div>
+            <div className="landing-counter-item">
+              <strong>{stats ? stats.active_ngos.toLocaleString() : "—"}</strong>
+              <span>{t("landing.statActiveNgos", "Partner NGOs")}</span>
+            </div>
+            <div className="landing-counter-item">
+              <strong>{stats ? stats.active_volunteers.toLocaleString() : "—"}</strong>
+              <span>{t("landing.statActiveVolunteers", "Active Volunteers")}</span>
+            </div>
+          </div>
+        </section>
+
+        <section
+          className="landing-section landing-live-map-section"
+          id="live-map"
+          aria-labelledby="live-map-title"
+        >
+          <header className="landing-section__heading">
+            <p className="landing-section__eyebrow">{t("landing.liveMapEyebrow", "Live surplus radar")}</p>
+            <h2 id="live-map-title">
+              {t("landing.liveMapTitle", "See Active Surplus & Rescues Right Now")}
+            </h2>
+            <p>
+              {t(
+                "landing.liveMapSubtitle",
+                "Browse live food drops and completed community rescues across your city before creating an account."
+              )}
+            </p>
+          </header>
+
+          <PublicSurplusMap pins={publicPins} loading={loadingLive} />
         </section>
 
         <section className="landing-section landing-roles" id="roles" aria-labelledby="roles-title">
@@ -192,6 +295,45 @@ export default function LandingPage() {
               </article>
             ))}
           </div>
+
+          <div className="landing-safety-strip">
+            <div className="landing-safety-pill">
+              <span aria-hidden="true">🥗</span>
+              <div>
+                <strong>{t("landing.trustFreshnessTitle", "Freshness & Storage Tags")}</strong>
+                <p>
+                  {t(
+                    "landing.trustFreshnessDesc",
+                    "Every drop marks Cooked/Raw/Packaged, Veg/Non-Veg/Vegan, and Hot/Chilled/Ambient status."
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="landing-safety-pill">
+              <span aria-hidden="true">🔐</span>
+              <div>
+                <strong>{t("landing.trustPinTitle", "4-Digit Pickup Handoff PIN")}</strong>
+                <p>
+                  {t(
+                    "landing.trustPinDesc",
+                    "Each claim generates a 4-digit OTP so donors confirm food goes to the verified courier."
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="landing-safety-pill">
+              <span aria-hidden="true">💬</span>
+              <div>
+                <strong>{t("landing.trustWhatsappTitle", "Instant WhatsApp Alerts")}</strong>
+                <p>
+                  {t(
+                    "landing.trustWhatsappDesc",
+                    "One-tap Click-to-WhatsApp handoffs share the map pin, portions, and PIN in seconds."
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="landing-cta" aria-labelledby="cta-title">
@@ -214,7 +356,7 @@ export default function LandingPage() {
           <div>
             <Link className="landing-brand landing-brand--footer" to="/">
               <span className="landing-brand__mark" aria-hidden="true">
-                🌱
+                <NourishNetLogo size={40} />
               </span>
               <span className="landing-brand__copy">
                 <span className="landing-brand__name">

@@ -2,47 +2,42 @@
 
 # NourishNet
 
-NourishNet is an AI-powered, real-time surplus food redistribution platform. It helps donors list available food, enables NGOs and volunteers to coordinate claims, and provides location-aware visibility into active donations.
+NourishNet is an AI-powered, real-time surplus food redistribution platform connecting food donors (restaurants, caterers, event hosts) with verified NGOs and volunteer couriers across four languages (`English`, `தமிழ்`, `हिन्दी`, `ಕನ್ನಡ`).
 
-## Highlights
+## Key Capabilities
 
-- Role-based workflows for donors, NGOs, and volunteers
-- Real-time donation and claim updates through WebSockets
-- Interactive donation and live-tracking maps
-- Firebase authentication and JWT sessions
-- FastAPI backend with SQLAlchemy persistence and Alembic migrations
-- ML-powered surplus and donation prediction endpoints
-- Multilingual interface support for English, Hindi, Kannada, and Tamil
-- Deployment configuration for Railway and Vercel
+- **Public Live Surplus Preview & Community Counters**: Unauthenticated visitors can inspect active non-expired surplus pins (`GET /donations/public-preview`) and live community impact counters (`GET /donations/public-stats`) before signing in, with donor PII omitted and coordinates coarsened.
+- **30-Second Donor Quick Post**: Preparation (`Cooked`, `Raw`, `Packaged`), dietary (`Veg`, `Non-Veg`, `Vegan`), and storage (`Hot`, `Chilled`, `Ambient`) tags; portion presets; pickup window quick chips; GPS lock; hygiene verification; and 4-digit Handoff PIN display.
+- **Urgency-Sorted NGO Split Workspace**: Side-by-side Leaflet map and urgency-sorted feed (`expiry_time` ascending, expired filtered out), one-click **Claim & Self-Pickup** or **Claim & Request Volunteer**, live driver GPS map, and 4-digit pickup PIN confirmation.
+- **4-Digit Handoff PIN & WhatsApp/Map Coordination**: Auto-generated 4-digit pickup OTPs (`Claim.handoff_pin`), PIN-redacted open volunteer feeds (`has_handoff_pin`), pre-filled Click-to-WhatsApp (`https://wa.me/...`) handoff messages, Google Maps turn-by-turn deep links, and optional Meta WhatsApp Cloud API broadcasts (`backend/app/services/whatsapp.py`).
+- **ML Surplus Forecasting & Recurring Regular Donor AI**: Donor surplus predictions (`GET /predictions/{donor_id}`) plus consecutive-week weekday pattern detection (`GET /predictions/recurring/insights`) that identifies regular donors (e.g., donating every Sunday for 2+ weeks) and provides proactive NGO & Donor prefill suggestions.
+- **Real-Time WebSockets & Strict Role Routing**: Role-isolated portals (`/donor`, `/ngo`, `/volunteer`), live WebSocket broadcasts with silent REST fallback polling, and optional Firebase + email/password JWT authentication.
 
-## Stack
+## Tech Stack
 
-- **Frontend:** React, TypeScript, Vite, Tailwind-compatible styling
-- **Backend:** Python, FastAPI, SQLAlchemy/PostgreSQL, WebSockets
-- **Authentication:** Firebase and JWT helpers
-- **Data and ML:** pandas, scikit-learn-compatible model artifacts
+- **Frontend:** React 18, TypeScript, Vite, Leaflet / React-Leaflet, i18next (`en`, `ta`, `hi`, `kn`), `Fraunces` / `Space Grotesk` / `DM Sans` / `JetBrains Mono`
+- **Backend:** Python, FastAPI, SQLAlchemy (SQLite local / PostgreSQL production), Alembic migrations, WebSockets, HTTPX
+- **ML:** scikit-learn, joblib, consecutive-week weekday pattern detector
 
-## Repository layout
+## Repository Layout
 
 ```text
-backend/     FastAPI service, database models, migrations, tests, and ML code
-frontend/    React application and role-specific dashboards
+backend/     FastAPI API, SQLAlchemy models, idempotent migrations, ML engine, pytest suite
+frontend/    React + Vite application, role dashboards, localization, node tests
 ```
 
-## Local development
+## Local Development
 
 ### Backend
 
 ```bash
 cd backend
 python -m venv .venv
-# Activate .venv using the command for your shell
+# Activate .venv for your shell
 pip install -r requirements.txt
 cp .env.example .env
-uvicorn main:app --reload
+python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
-
-For local development, the backend example selects `APP_ENV=development`; Firebase verification has a development-only fallback when Admin credentials are absent. Do not use that mode with real accounts.
 
 ### Frontend
 
@@ -53,30 +48,24 @@ cp .env.example .env
 npm run dev
 ```
 
-Replace the `VITE_FIREBASE_*` placeholders with your Firebase web-app configuration before using phone authentication. These values are client configuration, not service-account secrets, but restrict the API key in Firebase/Google Cloud. Never commit populated `.env` files or Firebase Admin service-account JSON files.
+Never commit populated `.env`, `firebase-credentials*.json`, local `*.db` databases, or `users_backup.json` files (all ignored by `.gitignore`).
 
-## Deployment and limitations
+## Verification
 
-Set `APP_ENV=production`, a unique `SECRET_KEY` with at least 32 characters, and a valid Firebase Admin service-account path in the backend deployment. Startup rejects the development JWT placeholder in production, and Firebase verification fails closed if Admin credentials cannot initialize. Supply the `VITE_FIREBASE_*`, `VITE_API_BASE_URL`, and `VITE_WS_URL` values to the frontend build environment. If Firebase frontend configuration is absent, public pages remain available and authentication is disabled with an explicit message; configure the frontend deployment environment rather than committing credentials.
+- **Backend tests**:
+  ```bash
+  cd backend
+  python -m pytest -v
+  ```
+- **Frontend checks & localization parity**:
+  ```bash
+  cd frontend
+  npm test
+  npm run lint
+  npm run build
+  python verify_translations.py
+  ```
 
-The default SQLite database is for development and single-instance demonstrations; production needs a persistent volume or managed PostgreSQL and verified backups/migrations. WebSocket connections are held in process memory, so live updates are not shared across multiple backend instances. The donation and claim endpoints currently trust caller-supplied user IDs rather than enforcing JWT roles and ownership, and password reset codes are returned by the API and stored only in process memory. Treat the current role-based workflows as a prototype: do not use them with real user data until server-side authorization and a secure password-reset delivery flow are implemented.
+---
 
-## Testing
-
-```bash
-cd backend
-python -m pytest
-```
-
-Frontend checks:
-
-```bash
-cd frontend
-npm test
-npm run lint
-npm run build
-```
-
-See [`frontend/README.md`](frontend/README.md) for frontend setup, supported API routes, and accessibility details.
-
-`test_production_e2e.py` is a data-writing smoke test. It targets `http://127.0.0.1:8000` by default; set `NOURISHNET_API_BASE_URL` only to a disposable environment. It creates test accounts and workflow data and does not clean them up.
+Created by **Vishnu** ([github.com/20Vishnu07/nourishnet](https://github.com/20Vishnu07/nourishnet)).

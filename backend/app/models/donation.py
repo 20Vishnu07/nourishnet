@@ -2,12 +2,14 @@ import enum
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     String,
     Float,
     Integer,
     Enum as SAEnum,
     DateTime,
     ForeignKey,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -40,6 +42,12 @@ class Donation(Base):
         SAEnum(DonationStatus), default=DonationStatus.available
     )
     image_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    food_category: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    dietary_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    storage_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    hygiene_confirmed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now()
     )

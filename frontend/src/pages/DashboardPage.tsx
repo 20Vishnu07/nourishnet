@@ -6,6 +6,7 @@ import DonorDashboard from "./donor/DonorDashboard";
 import NGODashboard from "./ngo/NGODashboard";
 import VolunteerDashboard from "./volunteer/VolunteerDashboard";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import NourishNetLogo from "../components/NourishNetLogo";
 import { colors, shadows, fonts } from "../styles/theme";
 
 export default function DashboardPage() {
@@ -114,9 +115,16 @@ export default function DashboardPage() {
               to={`/${activeRole}`}
               style={{ textDecoration: "none", color: "inherit", display: "flex", alignItems: "center", gap: "10px" }}
             >
-              <span style={{ fontSize: "1.5rem" }}>🌱</span>
+              <NourishNetLogo
+                size={38}
+                accentColor={currentTheme.color}
+                secondaryColor={activeRole === "ngo" ? colors.ngoHover : activeRole === "volunteer" ? colors.accentHover : colors.primaryDark}
+                bgStart={currentTheme.bg}
+                bgEnd={currentTheme.bg}
+                borderColor={currentTheme.border}
+              />
               <div>
-                <h1 style={styles.title}>
+                <h1 style={{ ...styles.title, fontFamily: fonts.brand }}>
                   <span style={{ color: colors.textDark }}>Nourish</span>
                   <span style={{ color: currentTheme.color }}>Net</span>
                 </h1>
@@ -222,10 +230,10 @@ export default function DashboardPage() {
               <h2
                 style={{
                   margin: 0,
-                  fontSize: "1.35rem",
+                  fontSize: "1.45rem",
                   fontWeight: 700,
                   letterSpacing: "-0.02em",
-                  fontFamily: fonts.display,
+                  fontFamily: fonts.brand,
                 }}
               >
                 {currentTheme.portalTitle}

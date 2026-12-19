@@ -394,7 +394,7 @@ export default function LoginPage() {
           <label style={{ ...styles.label, display: "block", marginBottom: "6px" }}>
             Select Your Portal Role:
           </label>
-          <div style={styles.roleGroup}>
+          <div style={styles.roleGroup} role="tablist" aria-label={t("auth.selectRole", "Select your role")}>
             {(["donor", "ngo", "volunteer"] as const).map((r) => {
               const active = role === r;
               const acc = ROLE_ACCENTS[r];
@@ -402,6 +402,8 @@ export default function LoginPage() {
                 <button
                   key={r}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => {
                     updateRouteParams(r, mode);
                     setLocalError(null);
@@ -412,8 +414,9 @@ export default function LoginPage() {
                     ...(active
                       ? {
                           borderColor: acc.main,
-                          backgroundColor: acc.light,
-                          color: acc.text,
+                          backgroundColor: acc.main,
+                          color: "#ffffff",
+                          boxShadow: shadows.sm,
                         }
                       : {}),
                   }}
@@ -427,14 +430,15 @@ export default function LoginPage() {
           </div>
           <div
             style={{
-              marginTop: "6px",
-              fontSize: "0.77rem",
-              color: colors.textMuted,
-              textAlign: "center",
-              background: colors.surfaceSubtle,
-              padding: "5px 8px",
-              borderRadius: "8px",
-              border: `1px solid ${colors.border}`,
+              marginTop: "10px",
+              fontSize: "0.82rem",
+              color: roleAccent.text,
+              textAlign: "left",
+              background: roleAccent.light,
+              padding: "10px 14px",
+              borderRadius: "10px",
+              border: `1px solid ${roleAccent.main}33`,
+              lineHeight: 1.45,
             }}
           >
             {roleTitles[role].icon} <strong>{roleTitles[role].title}</strong>: {roleTitles[role].desc}
@@ -1149,10 +1153,10 @@ const styles: Record<string, React.CSSProperties> = {
   card: {
     backgroundColor: "#ffffff",
     borderRadius: "18px",
-    boxShadow: shadows.lg,
-    padding: "clamp(1.15rem, 3.5vw, 2rem)",
+    boxShadow: "0 12px 32px -6px rgba(20, 34, 27, 0.09), 0 3px 8px -2px rgba(20, 34, 27, 0.04)",
+    padding: "clamp(1.35rem, 3.5vw, 2.2rem)",
     width: "100%",
-    maxWidth: "470px",
+    maxWidth: "500px",
     border: `1px solid ${colors.border}`,
     boxSizing: "border-box",
   },
@@ -1171,20 +1175,23 @@ const styles: Record<string, React.CSSProperties> = {
   },
   modeTabs: {
     display: "flex",
-    background: colors.surfaceMuted,
+    background: "#f3f1ec",
     padding: "4px",
-    borderRadius: "10px",
+    borderRadius: "999px",
+    border: `1px solid ${colors.border}`,
     marginBottom: "1.25rem",
     gap: "4px",
   },
   modeTab: {
     flex: 1,
-    padding: "8px",
+    padding: "9px 12px",
+    minHeight: "42px",
     border: "none",
     background: "transparent",
-    borderRadius: "7px",
+    borderRadius: "999px",
+    fontFamily: fonts.display,
     fontWeight: 700,
-    fontSize: "0.85rem",
+    fontSize: "0.86rem",
     color: colors.textMuted,
     cursor: "pointer",
     transition: "all 0.2s",
@@ -1207,14 +1214,15 @@ const styles: Record<string, React.CSSProperties> = {
   },
   input: {
     padding: "0.75rem 1rem",
+    minHeight: "46px",
     borderRadius: "10px",
-    border: `1px solid ${colors.border}`,
-    fontSize: "0.95rem",
+    border: "1px solid #d4d0c7",
+    fontSize: "max(1rem, 1em)",
     outline: "none",
-    transition: "border-color 0.2s",
+    transition: "border-color 0.2s, box-shadow 0.2s",
     width: "100%",
     boxSizing: "border-box",
-    backgroundColor: "#ffffff",
+    backgroundColor: "#faf8f4",
   },
   button: {
     padding: "0.85rem",
@@ -1242,18 +1250,25 @@ const styles: Record<string, React.CSSProperties> = {
   roleGroup: {
     display: "grid",
     gridTemplateColumns: "1fr 1fr 1fr",
-    gap: "0.5rem",
+    gap: "0.55rem",
+    padding: "5px",
+    backgroundColor: "#f3f1ec",
+    borderRadius: "12px",
+    border: `1px solid ${colors.border}`,
   },
   roleBtn: {
-    padding: "0.6rem 0.4rem",
-    borderRadius: "8px",
-    border: `1.5px solid ${colors.border}`,
-    backgroundColor: "#ffffff",
-    color: colors.textDark,
-    fontSize: "0.75rem",
+    padding: "0.65rem 0.5rem",
+    minHeight: "44px",
+    borderRadius: "9px",
+    border: "1px solid transparent",
+    backgroundColor: "transparent",
+    color: colors.textMuted,
+    fontFamily: fonts.display,
+    fontSize: "0.82rem",
     fontWeight: 700,
     cursor: "pointer",
     textAlign: "center",
+    transition: "all 0.16s ease",
   },
   roleBtnActive: {
     borderColor: colors.primary,

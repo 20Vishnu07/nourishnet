@@ -644,15 +644,18 @@ export default function VolunteerDashboard() {
       </div>
 
       {/* TABS NAVIGATION */}
-      <div className="dash-tabs" role="tablist">
+      <div className="dash-tabs" role="tablist" aria-label="Volunteer workspace sections">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
           className="dash-tab-btn"
           onClick={() => setActiveTab("overview")}
           style={{
-            background: activeTab === "overview" ? "#fffbeb" : "transparent",
-            border: `1.5px solid ${activeTab === "overview" ? "#fde68a" : "transparent"}`,
+            background: activeTab === "overview" ? "#ffffff" : "transparent",
+            border: `1.5px solid ${activeTab === "overview" ? "#fed7aa" : "transparent"}`,
             color: activeTab === "overview" ? "#c26d1f" : "#4b5b53",
+            boxShadow: activeTab === "overview" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>🏠 Overview Homepage</span>
@@ -660,18 +663,21 @@ export default function VolunteerDashboard() {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "available"}
           className="dash-tab-btn"
           onClick={() => setActiveTab("available")}
           style={{
-            background: activeTab === "available" ? "#fffbeb" : "transparent",
-            border: `1.5px solid ${activeTab === "available" ? "#fde68a" : "transparent"}`,
+            background: activeTab === "available" ? "#ffffff" : "transparent",
+            border: `1.5px solid ${activeTab === "available" ? "#fed7aa" : "transparent"}`,
             color: activeTab === "available" ? "#c26d1f" : "#4b5b53",
+            boxShadow: activeTab === "available" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>📍 Open Delivery Requests</span>
           <span className="dash-mono" style={{
-            background: activeTab === "available" ? "#fef3c7" : "#f1f5f9",
-            color: activeTab === "available" ? "#9a5414" : "#4b5b53",
+            background: activeTab === "available" ? "#fff7ed" : "#e7e5df",
+            color: activeTab === "available" ? "#7c2d12" : "#4b5b53",
             padding: "2px 8px",
             borderRadius: "12px",
             fontSize: "0.75rem",
@@ -682,18 +688,21 @@ export default function VolunteerDashboard() {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "my_deliveries"}
           className="dash-tab-btn"
           onClick={() => setActiveTab("my_deliveries")}
           style={{
-            background: activeTab === "my_deliveries" ? "#fffbeb" : "transparent",
-            border: `1.5px solid ${activeTab === "my_deliveries" ? "#fde68a" : "transparent"}`,
+            background: activeTab === "my_deliveries" ? "#ffffff" : "transparent",
+            border: `1.5px solid ${activeTab === "my_deliveries" ? "#fed7aa" : "transparent"}`,
             color: activeTab === "my_deliveries" ? "#c26d1f" : "#4b5b53",
+            boxShadow: activeTab === "my_deliveries" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>🚗 My Deliveries</span>
           <span className="dash-mono" style={{
-            background: activeTab === "my_deliveries" ? "#fef3c7" : "#f1f5f9",
-            color: activeTab === "my_deliveries" ? "#9a5414" : "#4b5b53",
+            background: activeTab === "my_deliveries" ? "#fff7ed" : "#e7e5df",
+            color: activeTab === "my_deliveries" ? "#7c2d12" : "#4b5b53",
             padding: "2px 8px",
             borderRadius: "12px",
             fontSize: "0.75rem",

@@ -469,26 +469,34 @@ export default function NGODashboard() {
       </div>
 
       {/* 2. TAB CONTROLS */}
-      <div className="dash-tabs" role="tablist">
+      <div className="dash-tabs" role="tablist" aria-label="NGO workspace sections">
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
           className="dash-tab-btn"
           style={{
-            background: activeTab === "overview" ? "#eff6ff" : "transparent",
+            background: activeTab === "overview" ? "#ffffff" : "transparent",
             border: `1.5px solid ${activeTab === "overview" ? "#bfdbfe" : "transparent"}`,
             color: activeTab === "overview" ? "#1d63b8" : "#4b5b53",
+            boxShadow: activeTab === "overview" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>🏠 Overview Homepage</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "radar"}
           onClick={() => setActiveTab("radar")}
           className="dash-tab-btn"
           style={{
-            background: activeTab === "radar" ? "#eff6ff" : "transparent",
+            background: activeTab === "radar" ? "#ffffff" : "transparent",
             border: `1.5px solid ${activeTab === "radar" ? "#bfdbfe" : "transparent"}`,
             color: activeTab === "radar" ? "#1d63b8" : "#4b5b53",
+            boxShadow: activeTab === "radar" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>📡 Available Surplus Radar</span>
@@ -496,8 +504,8 @@ export default function NGODashboard() {
             className="dash-mono"
             style={{
               fontSize: "0.75rem",
-              background: activeTab === "radar" ? "#dbeafe" : "#f1f5f9",
-              color: activeTab === "radar" ? "#1d63b8" : "#4b5b53",
+              background: activeTab === "radar" ? "#eff6ff" : "#e7e5df",
+              color: activeTab === "radar" ? "#1e3a8a" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
             }}
@@ -507,12 +515,16 @@ export default function NGODashboard() {
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "claims"}
           onClick={() => setActiveTab("claims")}
           className="dash-tab-btn"
           style={{
-            background: activeTab === "claims" ? "#eff6ff" : "transparent",
+            background: activeTab === "claims" ? "#ffffff" : "transparent",
             border: `1.5px solid ${activeTab === "claims" ? "#bfdbfe" : "transparent"}`,
             color: activeTab === "claims" ? "#1d63b8" : "#4b5b53",
+            boxShadow: activeTab === "claims" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>📦 Incoming Deliveries & Claims</span>
@@ -520,8 +532,8 @@ export default function NGODashboard() {
             className="dash-mono"
             style={{
               fontSize: "0.75rem",
-              background: activeTab === "claims" ? "#dbeafe" : "#f1f5f9",
-              color: activeTab === "claims" ? "#1d63b8" : "#4b5b53",
+              background: activeTab === "claims" ? "#eff6ff" : "#e7e5df",
+              color: activeTab === "claims" ? "#1e3a8a" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
             }}
@@ -859,15 +871,16 @@ export default function NGODashboard() {
                 {recurringInsights.map((item) => (
                   <div
                     key={`${item.donor_id}-${item.food_type}-${item.day_of_week}`}
+                    className="nn-card"
                     style={{
                       border: `1.5px solid ${item.is_today || item.is_upcoming_soon ? "#bfdbfe" : "#e7e5df"}`,
                       background: item.is_today ? "#eff6ff" : "#faf8f4",
                       borderRadius: "14px",
-                      padding: "1.15rem",
+                      padding: "1.2rem",
                       display: "flex",
                       flexDirection: "column",
                       justifyContent: "space-between",
-                      gap: "10px",
+                      gap: "12px",
                     }}
                   >
                     <div>
@@ -1133,16 +1146,9 @@ export default function NGODashboard() {
         </div>
       )}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-          gap: "1.25rem",
-          alignItems: "start",
-        }}
-      >
-        {/* Left: Interactive Leaflet Radar Map */}
-        <div>
+      <div className="nn-split-radar">
+        {/* Left: Sticky Interactive Leaflet Radar Map */}
+        <div className="nn-split-radar__map">
           <DonationMap
             center={{ lat: radarLat, lng: radarLng }}
             donations={donations}
@@ -1165,12 +1171,9 @@ export default function NGODashboard() {
 
         {/* Right: Urgency-Sorted Live Feed */}
         <div
+          className="nn-card"
           style={{
-            background: "#ffffff",
-            borderRadius: "14px",
-            border: "1px solid #e7e5df",
-            padding: "1rem",
-            boxShadow: "0 2px 6px rgba(0,0,0,0.04)",
+            padding: "1.15rem",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "6px" }}>

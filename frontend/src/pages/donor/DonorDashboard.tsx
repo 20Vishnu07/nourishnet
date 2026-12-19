@@ -554,68 +554,70 @@ export default function DonorDashboard() {
       {success && <div style={styles.success}>✅ {success}</div>}
 
       {/* 1. IMPACT & OVERVIEW METRICS CARDS */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-          gap: "1rem",
-        }}
-      >
-        <div style={statsCardStyle}>
-          <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🍲</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#14221b" }}>{myDonations.length}</div>
-          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Total Donations Posted</div>
+      <div className="nn-kpi-grid">
+        <div className="nn-kpi-card">
+          <span className="nn-kpi-card__label">🍲 Total Donations Posted</span>
+          <span className="nn-kpi-card__value">{myDonations.length}</span>
         </div>
-        <div style={statsCardStyle}>
-          <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>⚖️</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0d7a5f" }}>{totalKg.toFixed(1)} kg</div>
-          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Surplus Food Rescued</div>
+        <div className="nn-kpi-card">
+          <span className="nn-kpi-card__label">⚖️ Surplus Food Rescued</span>
+          <span className="nn-kpi-card__value" style={{ color: "#0d7a5f" }}>{totalKg.toFixed(1)} kg</span>
         </div>
-        <div style={statsCardStyle}>
-          <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🍽️</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#1d63b8" }}>~{totalMeals}</div>
-          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>Meals Provided</div>
+        <div className="nn-kpi-card">
+          <span className="nn-kpi-card__label">🍽️ Meals Provided</span>
+          <span className="nn-kpi-card__value" style={{ color: "#1d63b8" }}>~{totalMeals}</span>
         </div>
-        <div style={statsCardStyle}>
-          <div style={{ fontSize: "1.8rem", marginBottom: "0.25rem" }}>🌿</div>
-          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#16a34a" }}>~{co2Prevented} kg</div>
-          <div style={{ fontSize: "0.8rem", color: "#4b5b53", fontWeight: 600 }}>CO₂ Emissions Saved</div>
+        <div className="nn-kpi-card">
+          <span className="nn-kpi-card__label">🌿 CO₂ Emissions Saved</span>
+          <span className="nn-kpi-card__value" style={{ color: "#085c47" }}>~{co2Prevented} kg</span>
         </div>
       </div>
 
       {/* 2. TAB CONTROLS */}
-      <div className="dash-tabs" role="tablist">
+      <div className="dash-tabs" role="tablist" aria-label="Donor workspace sections">
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
           className="dash-tab-btn"
           style={{
-            background: activeTab === "overview" ? "#ecfdf5" : "transparent",
+            background: activeTab === "overview" ? "#ffffff" : "transparent",
             border: `1.5px solid ${activeTab === "overview" ? "#a7f3d0" : "transparent"}`,
             color: activeTab === "overview" ? "#0d7a5f" : "#4b5b53",
+            boxShadow: activeTab === "overview" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>🏠 Overview Homepage</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "create"}
           onClick={() => setActiveTab("create")}
           className="dash-tab-btn"
           style={{
-            background: activeTab === "create" ? "#ecfdf5" : "transparent",
+            background: activeTab === "create" ? "#ffffff" : "transparent",
             border: `1.5px solid ${activeTab === "create" ? "#a7f3d0" : "transparent"}`,
             color: activeTab === "create" ? "#0d7a5f" : "#4b5b53",
+            boxShadow: activeTab === "create" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>➕ Post Surplus Food</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "donations"}
           onClick={() => setActiveTab("donations")}
           className="dash-tab-btn"
           style={{
-            background: activeTab === "donations" ? "#ecfdf5" : "transparent",
+            background: activeTab === "donations" ? "#ffffff" : "transparent",
             border: `1.5px solid ${activeTab === "donations" ? "#a7f3d0" : "transparent"}`,
             color: activeTab === "donations" ? "#0d7a5f" : "#4b5b53",
+            boxShadow: activeTab === "donations" ? "0 1px 3px rgba(20,34,27,0.06)" : "none",
           }}
         >
           <span>📋 My Donation Listings</span>
@@ -623,8 +625,8 @@ export default function DonorDashboard() {
             className="dash-mono"
             style={{
               fontSize: "0.75rem",
-              background: activeTab === "donations" ? "#d1fae5" : "#f1f5f9",
-              color: activeTab === "donations" ? "#065f46" : "#4b5b53",
+              background: activeTab === "donations" ? "#ecfdf7" : "#e7e5df",
+              color: activeTab === "donations" ? "#064e3b" : "#4b5b53",
               padding: "2px 8px",
               borderRadius: "12px",
             }}
@@ -753,10 +755,10 @@ export default function DonorDashboard() {
                   return (
                   <div
                     key={d.id}
+                    className="nn-card"
                     style={{
-                      border: "1px solid #e7e5df",
-                      borderRadius: "12px",
-                      padding: "1rem",
+                      borderRadius: "14px",
+                      padding: "1.1rem",
                       background: "#faf8f4",
                       display: "flex",
                       flexDirection: "column",
@@ -829,54 +831,58 @@ export default function DonorDashboard() {
                       {activeClaim?.handoff_pin && (d.status === "claimed" || d.status === "picked_up") && (
                         <div
                           style={{
-                            marginTop: "8px",
-                            padding: "7px 9px",
-                            background: "#ecfdf5",
-                            borderRadius: "8px",
-                            border: "1px solid #a7f3d0",
-                            fontSize: "0.78rem",
-                            color: "#065f46",
+                            marginTop: "12px",
+                            paddingTop: "12px",
+                            borderTop: "1px solid #e7e5df",
                             display: "flex",
                             flexDirection: "column",
-                            gap: "6px",
+                            gap: "10px",
                           }}
                         >
-                          <span>
-                            🔐 <strong>{t("donor.handoffPinTitle", "4-Digit Pickup Handoff PIN")}:</strong>{" "}
-                            <code style={{ fontSize: "0.92rem", fontWeight: 800, background: "#ffffff", padding: "1px 6px", borderRadius: "5px", border: "1px solid #a7f3d0" }}>
-                              {activeClaim.handoff_pin}
-                            </code>
-                            {activeClaim.pin_verified ? " ✅ Verified" : ""}
-                          </span>
-                          <a
-                            href={buildWhatsAppHandoffUrl({
-                              phone: contactPhone,
-                              foodType: d.food_type,
-                              quantity: d.quantity,
-                              unit: d.unit,
-                              lat: d.pickup_lat,
-                              lng: d.pickup_lng,
-                              address: appUser?.address,
-                              handoffPin: activeClaim.handoff_pin,
-                              dietaryType: d.dietary_type,
-                              foodCategory: d.food_category,
-                              partnerName: partnerLabel,
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              background: "#16a34a",
-                              color: "#ffffff",
-                              textDecoration: "none",
-                              padding: "4px 9px",
-                              borderRadius: "6px",
-                              fontSize: "0.74rem",
-                              fontWeight: 700,
-                              alignSelf: "flex-start",
-                            }}
-                          >
-                            💬 {t("donor.coordinateWhatsapp", "Coordinate on WhatsApp")}
-                          </a>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                            <div>
+                              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#064e3b" }}>
+                                🔐 {t("donor.handoffPinTitle", "4-Digit Pickup Handoff PIN")}
+                              </div>
+                              <div style={{ fontSize: "0.75rem", color: "#4b5b53", marginTop: "2px" }}>
+                                {partnerLabel ? `Partner: ${partnerLabel}` : "Share code at pickup"}
+                                {activeClaim.pin_verified ? " · ✅ Verified" : ""}
+                              </div>
+                            </div>
+                            <div className="nn-pin-badge">
+                              <span className="nn-pin-badge__eyebrow">Handoff PIN</span>
+                              <span className="nn-pin-badge__code">{activeClaim.handoff_pin}</span>
+                            </div>
+                          </div>
+
+                          <div className="dash-btn-row">
+                            <a
+                              href={buildWhatsAppHandoffUrl({
+                                phone: contactPhone,
+                                foodType: d.food_type,
+                                quantity: d.quantity,
+                                unit: d.unit,
+                                lat: d.pickup_lat,
+                                lng: d.pickup_lng,
+                                address: appUser?.address,
+                                handoffPin: activeClaim.handoff_pin,
+                                dietaryType: d.dietary_type,
+                                foodCategory: d.food_category,
+                                partnerName: partnerLabel,
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="dash-btn"
+                              style={{
+                                background: "#0d7a5f",
+                                color: "#ffffff",
+                                border: "none",
+                                flex: 1,
+                              }}
+                            >
+                              💬 {t("donor.coordinateWhatsapp", "Coordinate on WhatsApp")}
+                            </a>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1618,15 +1624,6 @@ export default function DonorDashboard() {
     </div>
   );
 }
-
-const statsCardStyle: React.CSSProperties = {
-  background: "#ffffff",
-  borderRadius: "14px",
-  padding: "1.25rem",
-  border: "1px solid #e7e5df",
-  boxShadow: "0 2px 4px rgba(0,0,0,0.03)",
-  textAlign: "center",
-};
 
 const statusColors: Record<string, string> = {
   available: "#4caf50",

@@ -262,37 +262,40 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <main style={styles.main}>
+      <main id="main-content" tabIndex={-1} style={styles.main}>
         {showWelcomeToast && (
           <div
+            className="nn-card"
             style={{
-              background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.success} 100%)`,
-              color: "#ffffff",
-              padding: "0.85rem 1.25rem",
-              borderRadius: "10px",
+              background: "#ffffff",
+              color: colors.textDark,
+              padding: "1rem 1.35rem",
+              borderRadius: "14px",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              fontWeight: 700,
-              fontSize: "0.95rem",
-              boxShadow: "0 4px 12px rgba(13, 122, 95, 0.25)",
+              fontWeight: 600,
+              fontSize: "0.94rem",
+              borderLeft: `4px solid ${currentTheme.color}`,
               marginBottom: "1.25rem",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontSize: "1.2rem" }}>🎉</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <span style={{ fontSize: "1.2rem" }} aria-hidden="true">🎉</span>
               <span>Welcome to your {currentTheme.portalTitle}!</span>
             </div>
             <button
+              type="button"
               onClick={() => setShowWelcomeToast(false)}
+              aria-label="Dismiss welcome message"
               style={{
-                background: "rgba(255, 255, 255, 0.2)",
-                border: "none",
-                color: "#ffffff",
+                background: "#f3f1ec",
+                border: `1px solid ${colors.border}`,
+                color: colors.textDark,
                 cursor: "pointer",
-                borderRadius: "6px",
-                padding: "4px 8px",
-                fontSize: "0.85rem",
+                borderRadius: "8px",
+                padding: "5px 10px",
+                fontSize: "0.82rem",
                 fontWeight: 700,
               }}
             >
@@ -310,13 +313,13 @@ export default function DashboardPage() {
         style={{
           borderTop: `1px solid ${colors.border}`,
           background: "#ffffff",
-          padding: "0.9rem clamp(0.75rem, 3vw, 1.75rem)",
+          padding: "1rem clamp(0.75rem, 3vw, 1.75rem)",
           textAlign: "center",
-          fontSize: "0.8rem",
+          fontSize: "0.82rem",
           color: colors.textMuted,
         }}
       >
-        NourishNet Redistribution Platform • ✨ Created by{" "}
+        NourishNet Redistribution Platform • Crafted by{" "}
         <a
           href="https://github.com/20Vishnu07/nourishnet"
           target="_blank"

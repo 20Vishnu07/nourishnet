@@ -136,78 +136,68 @@ export default function LandingPage() {
                 {" · "}
                 <Link to="/login?mode=signup&role=volunteer">{t("auth.volunteerRole")}</Link>
               </p>
-            </div>
 
-            <div className="landing-hero__visual">
-              <img
-                className="landing-hero__image"
-                src={content.heroImage.src}
-                alt={content.heroImage.alt}
-              />
-              <div className="landing-hero-card">
-                <span className="landing-hero-card__icon" aria-hidden="true">
-                  ↗
-                </span>
-                <div>
-                  <strong>{t("landing.liveCoordination")}</strong>
-                  <p>{t("landing.liveCoordinationDesc")}</p>
+              <div className="landing-hero-trust-strip" aria-label={t("landing.safetyBadge3Title", "Food safety guardrails")}>
+                <div className="landing-trust-pill-card">
+                  <span className="landing-trust-pill-card__eyebrow">🔐 {t("landing.safetyBadge1Title", "4-Digit Handoff PIN")}</span>
+                  <p>{t("landing.safetyBadge1Desc", "Every pickup uses a live 4-digit verification OTP between donor and volunteer.")}</p>
+                </div>
+                <div className="landing-trust-pill-card">
+                  <span className="landing-trust-pill-card__eyebrow">🌡️ {t("landing.safetyBadge2Title", "Freshness & Diet Tags")}</span>
+                  <p>{t("landing.safetyBadge2Desc", "Cooked, raw, veg/non-veg status and expiry timers shown on every post.")}</p>
                 </div>
               </div>
-              <p className="landing-hero-caption">
-                <span aria-hidden="true">🥗</span>
-                {t("landing.heroCaption")}
-              </p>
+            </div>
+
+            <div className="landing-hero__visual landing-hero__visual--live" id="live-map" aria-labelledby="live-map-title">
+              <div
+                className="landing-metrics-bar"
+                aria-label={t("landing.liveCountersTitle", "Live Community Rescue Stats")}
+              >
+                <div className="landing-metric-tile">
+                  <span className="landing-metric-tile__label">{t("landing.statMealsRescued", "Meals Rescued")}</span>
+                  <strong className="landing-metric-tile__value">{stats ? stats.meals_rescued.toLocaleString() : "—"}</strong>
+                </div>
+                <div className="landing-metric-tile">
+                  <span className="landing-metric-tile__label">{t("landing.statKgSaved", "Kg Food Saved")}</span>
+                  <strong className="landing-metric-tile__value landing-metric-tile__value--primary">{stats ? stats.kg_saved.toLocaleString() : "—"}</strong>
+                </div>
+                <div className="landing-metric-tile">
+                  <span className="landing-metric-tile__label">{t("landing.statAvailableNow", "Live Drops Now")}</span>
+                  <strong className="landing-metric-tile__value">{stats ? stats.available_now.toLocaleString() : "—"}</strong>
+                </div>
+                <div className="landing-metric-tile">
+                  <span className="landing-metric-tile__label">{t("landing.statActiveNgos", "Partner NGOs")}</span>
+                  <strong className="landing-metric-tile__value landing-metric-tile__value--ngo">{stats ? stats.active_ngos.toLocaleString() : "—"}</strong>
+                </div>
+                <div className="landing-metric-tile">
+                  <span className="landing-metric-tile__label">{t("landing.statActiveVolunteers", "Active Volunteers")}</span>
+                  <strong className="landing-metric-tile__value landing-metric-tile__value--volunteer">{stats ? stats.active_volunteers.toLocaleString() : "—"}</strong>
+                </div>
+              </div>
+
+              <div className="landing-hero-map-frame">
+                <div className="landing-hero-map-frame__header">
+                  <div>
+                    <span className="landing-hero-map-frame__badge">{t("landing.liveMapEyebrow", "Live surplus radar")}</span>
+                    <h2 id="live-map-title" className="landing-hero-map-frame__title">
+                      {t("landing.liveMapTitle", "See Active Surplus & Rescues Right Now")}
+                    </h2>
+                  </div>
+                  <span className="landing-hero-map-frame__pill">
+                    {t("landing.liveCoordination", "Live coordination")}
+                  </span>
+                </div>
+                <PublicSurplusMap pins={publicPins} loading={loadingLive} />
+                <p className="landing-hero-map-frame__note">
+                  {t(
+                    "landing.liveMapSubtitle",
+                    "Browse live food drops and completed community rescues across your city before creating an account."
+                  )}
+                </p>
+              </div>
             </div>
           </div>
-        </section>
-
-        <section
-          className="landing-live-counters"
-          aria-label={t("landing.liveCountersTitle", "Live Community Rescue Stats")}
-        >
-          <div className="landing-live-counters__inner">
-            <div className="landing-counter-item">
-              <strong>{stats ? stats.meals_rescued.toLocaleString() : "—"}</strong>
-              <span>{t("landing.statMealsRescued", "Meals Rescued")}</span>
-            </div>
-            <div className="landing-counter-item">
-              <strong>{stats ? stats.kg_saved.toLocaleString() : "—"}</strong>
-              <span>{t("landing.statKgSaved", "Kg Food Saved")}</span>
-            </div>
-            <div className="landing-counter-item">
-              <strong>{stats ? stats.available_now.toLocaleString() : "—"}</strong>
-              <span>{t("landing.statAvailableNow", "Live Drops Now")}</span>
-            </div>
-            <div className="landing-counter-item">
-              <strong>{stats ? stats.active_ngos.toLocaleString() : "—"}</strong>
-              <span>{t("landing.statActiveNgos", "Partner NGOs")}</span>
-            </div>
-            <div className="landing-counter-item">
-              <strong>{stats ? stats.active_volunteers.toLocaleString() : "—"}</strong>
-              <span>{t("landing.statActiveVolunteers", "Active Volunteers")}</span>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className="landing-section landing-live-map-section"
-          id="live-map"
-          aria-labelledby="live-map-title"
-        >
-          <header className="landing-section__heading">
-            <p className="landing-section__eyebrow">{t("landing.liveMapEyebrow", "Live surplus radar")}</p>
-            <h2 id="live-map-title">
-              {t("landing.liveMapTitle", "See Active Surplus & Rescues Right Now")}
-            </h2>
-            <p>
-              {t(
-                "landing.liveMapSubtitle",
-                "Browse live food drops and completed community rescues across your city before creating an account."
-              )}
-            </p>
-          </header>
-
-          <PublicSurplusMap pins={publicPins} loading={loadingLive} />
         </section>
 
         <section className="landing-section landing-roles" id="roles" aria-labelledby="roles-title">
